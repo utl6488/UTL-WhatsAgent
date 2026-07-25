@@ -1,0 +1,48 @@
+# Phase 1: minimal image. Real FastAPI wiring lands in Phase 3.
+#
+# Build context is `backend/` so the uv workspace root, shared-python, and both service
+# trees are all visible. Deps are installed with uv from the workspace lockfile so image
+# builds are deterministic and CI-cache-friendly.
+#
+# Layer order is chosen for cache hits: manifests first (rarely change), then external
+# deps, then service source (changes constantly). The venv lives at /opt/venv and is put
+# on PATH so `python` / `pytest` / etc. resolve to it.
+
+FROM python:3.12-slim-bookworm AS base
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1 \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PATH="/opt/venv/bin:$PATH"
+
+COPY --from=ghcr.io/astral-sh/uv:0.8.22 /uv /uvx /usr/local/bin/
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# 1) Manifests + lockfile only, so the external-dep install layer stays cache-hot when
+#    only source files change. `--no-install-workspace` skips workspace members (their
+#    source isn't in the image yet).
+COPY pyproject.toml uv.lock ./
+COPY packages/shared-python/pyproject.toml packages/shared-python/pyproject.toml
+COPY services/api/pyproject.toml services/api/pyproject.toml
+COPY services/ai-worker/pyproject.toml services/ai-worker/pyproject.toml
+RUN uv sync --frozen --no-dev --no-install-workspace
+
+# 2) Copy the workspace source. services/{api,ai-worker} have `package = false` so uv
+#    won't try to install them; shared-python is installed editably.
+COPY packages/shared-python packages/shared-python
+COPY services/api services/api
+RUN uv sync --frozen --no-dev
+
+WORKDIR /app/services/api
+
+EXPOSE 8000
+
+# Phase 1 placeholder — the service has no runnable entrypoint yet.
+CMD ["python", "-c", "import sys, time; print('api container idle — Phase 1 skeleton', flush=True); [time.sleep(3600) for _ in iter(int, 1)]"]

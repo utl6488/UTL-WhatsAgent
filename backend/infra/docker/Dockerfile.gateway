@@ -1,0 +1,18 @@
+# Phase 1: minimal image. Fastify wiring lands in Phase 5.
+# Node service — not part of the uv workspace. Uses npm for its own dep management.
+FROM node:20-bookworm-slim AS base
+
+ENV NODE_ENV=production
+
+WORKDIR /app
+
+# shared-node package first — installed as a workspace dep in Phase 5.
+COPY packages/shared-node /app/packages/shared-node
+COPY services/whatsapp-gateway /app/services/whatsapp-gateway
+
+WORKDIR /app/services/whatsapp-gateway
+
+EXPOSE 8080
+
+# Phase 1 placeholder — no runnable entrypoint yet.
+CMD ["node", "-e", "console.log('whatsapp-gateway container idle — Phase 1 skeleton'); setInterval(()=>{}, 1<<30);"]

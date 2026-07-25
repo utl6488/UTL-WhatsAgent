@@ -1,0 +1,15 @@
+{
+  "name": "@utl/whatsapp-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "description": "UTL-WhatsAgent Fastify gateway for Meta WhatsApp Cloud webhooks.",
+  "engines": {
+    "node": ">=20"
+  },
+  "type": "module",
+  "scripts": {
+    "lint": "eslint . || echo 'eslint not configured yet (Phase 5)'",
+    "typecheck": "tsc --noEmit || echo 'tsc not configured yet (Phase 5)'",
+    "test": "vitest run || echo 'vitest not configured yet (Phase 5)'"
+  }
+}

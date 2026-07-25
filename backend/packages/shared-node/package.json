@@ -1,0 +1,12 @@
+{
+  "name": "@utl/shared-node",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared TS types + helpers for UTL-WhatsAgent Node services.",
+  "engines": {
+    "node": ">=20"
+  },
+  "type": "module",
+  "main": "src/index.js",
+  "types": "src/index.ts"
+}

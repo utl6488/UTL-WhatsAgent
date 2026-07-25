@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "utl-shared"
+version = "0.1.0"
+description = "Shared Python package for UTL-WhatsAgent services (api, ai-worker)."
+requires-python = ">=3.12"
+authors = [{ name = "UTL" }]
+readme = "README.md"
+license = { text = "Proprietary" }
+dependencies = [
+    "pydantic>=2.7",
+    "pydantic-settings>=2.4",
+    "structlog>=24.1",
+    "orjson>=3.10",
+]
+
+# Feature-scoped extras. Enabled per-service (e.g. api needs [db,cache,messaging,security])
+# via `uv sync --extra db --extra cache ...` or by declaring them in the consumer's
+# `[project.optional-dependencies]`.
+[project.optional-dependencies]
+db = [
+    "sqlalchemy[asyncio]>=2.0.30",
+    "asyncpg>=0.29",
+    "alembic>=1.13",
+]
+cache = [
+    "redis>=5.0",
+]
+messaging = [
+    "aio-pika>=9.4",
+]
+observability = [
+    "opentelemetry-api>=1.25",
+    "opentelemetry-sdk>=1.25",
+    "opentelemetry-exporter-otlp-proto-http>=1.25",
+    "prometheus-client>=0.20",
+]
+security = [
+    "pyjwt[crypto]>=2.9",
+    "argon2-cffi>=23.1",
+    "cryptography>=42.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["utl_shared"]

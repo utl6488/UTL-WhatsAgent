@@ -1,0 +1,28 @@
+# Dev-only overrides: hot-reload mounts + longer log verbosity.
+# Loaded automatically alongside docker-compose.yml when running `docker compose up`.
+
+services:
+  api:
+    environment:
+      LOG_LEVEL: DEBUG
+    command: ["sleep", "infinity"]
+    volumes:
+      - ../../services/api:/app/services/api
+      - ../../packages/shared-python:/app/packages/shared-python
+      - ../../migrations:/app/migrations
+
+  whatsapp-gateway:
+    environment:
+      LOG_LEVEL: debug
+    command: ["sleep", "infinity"]
+    volumes:
+      - ../../services/whatsapp-gateway:/app/services/whatsapp-gateway
+      - ../../packages/shared-node:/app/packages/shared-node
+
+  ai-worker:
+    environment:
+      LOG_LEVEL: DEBUG
+    command: ["sleep", "infinity"]
+    volumes:
+      - ../../services/ai-worker:/app/services/ai-worker
+      - ../../packages/shared-python:/app/packages/shared-python

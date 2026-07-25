@@ -1,0 +1,74 @@
+# UTL-WhatsAgent backend — uv workspace root.
+#
+# Virtual workspace (no [project] table): the root itself is not a distributable package,
+# it just glues the members together for a single lockfile and a single `.venv`.
+#
+# Members:
+#   - packages/shared-python   → utl-shared          (imported by api + ai-worker)
+#   - services/api             → utl-api             (FastAPI service)
+#   - services/ai-worker       → utl-ai-worker       (LangGraph consumer)
+#
+# One-command bootstrap:
+#   uv sync --all-packages --all-groups
+#
+# Everything (ruff, black, mypy, pytest) reads its config from this file so all packages
+# share one set of rules. Per-package pyproject.toml files declare only build metadata
+# and runtime dependencies.
+
+[tool.uv.workspace]
+members = [
+    "packages/shared-python",
+    "services/api",
+    "services/ai-worker",
+]
+
+# Route bare `utl-shared` / `utl-api` / `utl-ai-worker` dependency strings to the
+# workspace members instead of PyPI. Members declare these in their own `dependencies`
+# arrays and uv resolves them locally.
+[tool.uv.sources]
+utl-shared = { workspace = true }
+utl-api = { workspace = true }
+utl-ai-worker = { workspace = true }
+
+# Dev-only tooling. Enabled with `uv sync --group dev` or `--all-groups`.
+[dependency-groups]
+dev = [
+    "pytest>=8.2",
+    "pytest-asyncio>=0.23",
+    "pytest-cov>=5.0",
+    "mypy>=1.11",
+    "ruff>=0.6",
+    "black>=24.8",
+    "types-redis",
+]
+
+# ---- Shared tool configs (single source of truth for all packages) -------
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N", "SIM", "RUF"]
+ignore = ["E501"]
+
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+# Silence noise from third-party packages that ship no type stubs.
+[[tool.mypy.overrides]]
+module = ["structlog.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+addopts = "-ra -q"
+testpaths = [
+    "packages/shared-python/tests",
+    # service test directories are added as they gain tests (Phase 3+ for api, Phase 6+ for ai-worker).
+]

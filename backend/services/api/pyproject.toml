@@ -1,0 +1,18 @@
+[project]
+name = "utl-api"
+version = "0.1.0"
+description = "UTL-WhatsAgent FastAPI service (admin + tenant APIs)."
+requires-python = ">=3.12"
+dependencies = [
+    "utl-shared",  # resolved via workspace source in root pyproject.toml
+]
+
+# This service is a deploy unit, not a distributable library. `package = false` tells uv
+# to track dependencies (they land in the workspace lockfile + venv) without building or
+# editable-installing the service itself — which would create a top-level `app` module
+# collision with ai-worker in the shared venv.
+#
+# The service is run in dev via `uv run python -m app.main` from `services/api/`, and in
+# production via the Dockerfile which sets WORKDIR to /app/services/api.
+[tool.uv]
+package = false
