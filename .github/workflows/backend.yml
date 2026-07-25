@@ -1,0 +1,91 @@
+name: backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+
+# Cancel any in-flight run of this workflow on the same ref when a new commit arrives.
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  python-lint:
+    name: Python lint (ruff + black)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          version: "0.8.22"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+      - name: Sync workspace
+        run: uv sync --all-packages --all-groups --frozen
+      - name: ruff
+        run: uv run ruff check packages/shared-python/utl_shared services/api/app services/ai-worker/app
+      - name: black --check
+        run: uv run black --check packages/shared-python/utl_shared services/api/app services/ai-worker/app
+
+  python-typecheck:
+    name: Python typecheck (mypy --strict)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          version: "0.8.22"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+      - name: Sync workspace
+        run: uv sync --all-packages --all-groups --frozen
+      - name: mypy
+        run: uv run mypy packages/shared-python/utl_shared
+
+  python-tests:
+    name: Python unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          version: "0.8.22"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+      - name: Sync workspace
+        run: uv sync --all-packages --all-groups --frozen
+      - name: pytest
+        run: uv run pytest
+
+  node-lint:
+    name: Node lint (placeholder for Phase 5)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Node lint placeholder
+        run: echo "Node lint wiring lands in Phase 5 when the gateway is scaffolded."
+
+  node-typecheck:
+    name: Node typecheck (placeholder for Phase 5)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Node tsc placeholder
+        run: echo "Node typecheck wiring lands in Phase 5 when the gateway is scaffolded."

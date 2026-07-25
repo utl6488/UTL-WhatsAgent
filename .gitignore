@@ -1,0 +1,208 @@
+# =============================================================================
+# UTL-WhatsAgent — repo-wide .gitignore
+# Public repo. Only source, config, and docs are tracked. Everything generated,
+# personal, or secret stays local.
+# =============================================================================
+
+# ---- Secrets & env ----------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+secrets/
+.secrets/
+
+# ---- OS junk ----------------------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ---- Editors / IDEs ---------------------------------------------------------
+.vscode/*
+!.vscode/settings.json.example
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*.swn
+*~
+*.sublime-workspace
+*.sublime-project
+*.code-workspace
+.history/
+
+# ---- Claude Code (personal per-machine state) -------------------------------
+.claude/settings.local.json
+.claude/statsig/
+.claude/history/
+.claude/todos/
+.claude/projects/
+
+# ---- Internal planning / agent docs (not shipped to public repo) ------------
+PLAN.md
+TASKS.md
+AGENTS.md
+CLAUDE.md
+
+# ---- Logs -------------------------------------------------------------------
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# =============================================================================
+# Python / backend
+# =============================================================================
+
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution / packaging
+build/
+dist/
+sdist/
+wheels/
+share/python-wheels/
+*.egg-info/
+*.egg
+MANIFEST
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Virtual environments (uv workspace .venv lives at backend/.venv)
+.venv/
+venv/
+ENV/
+env/
+env.bak/
+venv.bak/
+.python-version
+pyvenv.cfg
+
+# Test / coverage
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.hypothesis/
+.cache/
+nosetests.xml
+*.cover
+*.py,cover
+
+# Type checkers
+.dmypy.json
+dmypy.json
+.pyre/
+.pytype/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb-meta
+
+# uv keeps the lockfile committed — do NOT ignore uv.lock
+# Alembic runtime junk (schema is checked in under backend/migrations/)
+*.pyc.bak
+
+# =============================================================================
+# Node / frontend / whatsapp-gateway
+# =============================================================================
+
+# Dependencies
+node_modules/
+jspm_packages/
+.pnp/
+.pnp.js
+.pnp.cjs
+.pnp.loader.mjs
+
+# pnpm store fallbacks
+.pnpm-store/
+.pnpm-debug.log*
+
+# Build output
+.next/
+out/
+.nuxt/
+.docusaurus/
+.svelte-kit/
+storybook-static/
+.astro/
+
+# Bundler / build caches
+.turbo/
+.swc/
+.parcel-cache/
+.rollup.cache/
+.rpt2_cache/
+.rts2_cache_cjs/
+.rts2_cache_es/
+.rts2_cache_umd/
+
+# TypeScript
+*.tsbuildinfo
+tsconfig.tsbuildinfo
+
+# Linters
+.eslintcache
+.stylelintcache
+.prettiercache
+
+# Test / coverage
+.nyc_output/
+coverage/
+playwright-report/
+playwright/.cache/
+test-results/
+
+# Hosting
+.vercel/
+.netlify/
+.cloudflare/
+.wrangler/
+
+# =============================================================================
+# Docker / infra
+# =============================================================================
+
+# Volumes (compose bind-mounts named volumes to Docker's data dir, not the repo,
+# but ignore any accidental local volume dirs).
+volumes/
+data/
+pgdata/
+redis-data/
+
+# Local docker override files developers add ad-hoc
+docker-compose.override.local.yml
+docker-compose.local.yml
+
+# =============================================================================
+# Databases / local scratch
+# =============================================================================
+*.sqlite
+*.sqlite3
+*.sqlite3-journal
+*.db
+*.db-journal
