@@ -1,0 +1,24 @@
+{
+  "name": "@utl/backend-node-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "npm workspace root for the Node.js side of UTL-WhatsAgent backend (shared-node + whatsapp-gateway).",
+  "engines": {
+    "node": ">=20"
+  },
+  "type": "module",
+  "workspaces": [
+    "packages/shared-node",
+    "services/whatsapp-gateway"
+  ],
+  "scripts": {
+    "lint": "npm run --workspaces --if-present lint",
+    "typecheck": "npm run --workspaces --if-present typecheck",
+    "test": "npm run --workspaces --if-present test",
+    "build": "npm run --workspaces --if-present build"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "typescript": "^5.4.5"
+  }
+}

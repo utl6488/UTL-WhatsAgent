@@ -1,0 +1,44 @@
+"""ai-worker service settings.
+
+Extends `BaseServiceSettings` with knobs the worker owns: prefetch, conversation-lock
+TTL, and message routing config. Later phases (LLM router, cost tracking) attach here.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import SettingsConfigDict
+from utl_shared.config.settings import BaseServiceSettings
+
+_MODEL_CONFIG = SettingsConfigDict(
+    env_file=".env",
+    env_file_encoding="utf-8",
+    extra="ignore",
+    case_sensitive=False,
+)
+
+
+class WorkerSettings(BaseServiceSettings):
+    model_config = _MODEL_CONFIG
+
+    worker_concurrency: int = Field(default=4, alias="WORKER_CONCURRENCY")
+    worker_prefetch: int = Field(default=16, alias="WORKER_PREFETCH")
+
+    inbound_queue: str = Field(default="whatsapp.inbound.ai", alias="INBOUND_QUEUE")
+    status_queue: str = Field(default="whatsapp.status", alias="STATUS_QUEUE")
+    inbound_exchange: str = Field(default="whatsapp.inbound", alias="INBOUND_EXCHANGE")
+    outbound_exchange: str = Field(default="whatsapp.outbound", alias="OUTBOUND_EXCHANGE")
+
+    conversation_lock_ttl_seconds: int = Field(default=30, alias="CONVERSATION_LOCK_TTL_SECONDS")
+    conversation_lock_wait_ms: int = Field(default=250, alias="CONVERSATION_LOCK_WAIT_MS")
+    conversation_lock_max_wait_ms: int = Field(default=5_000, alias="CONVERSATION_LOCK_MAX_WAIT_MS")
+
+
+@lru_cache(maxsize=1)
+def get_worker_settings() -> WorkerSettings:
+    return WorkerSettings()
+
+
+__all__ = ["WorkerSettings", "get_worker_settings"]

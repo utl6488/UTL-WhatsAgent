@@ -5,6 +5,13 @@ description = "UTL-WhatsAgent LangGraph AI worker."
 requires-python = ">=3.12"
 dependencies = [
     "utl-shared",  # resolved via workspace source in root pyproject.toml
+    "aio-pika>=9.4",
+    "redis>=5.0",
+    "orjson>=3.10",
+    # KB ingestion side.
+    "aioboto3>=13.0",
+    "pypdf>=4.3",
+    "tiktoken>=0.7",
 ]
 
 # See services/api/pyproject.toml for why `package = false` is set here.

@@ -15,17 +15,21 @@ dependencies = [
     "pydantic-settings>=2.4",
     "structlog>=24.1",
     "orjson>=3.10",
-]
-
-# Feature-scoped extras. Enabled per-service (e.g. api needs [db,cache,messaging,security])
-# via `uv sync --extra db --extra cache ...` or by declaring them in the consumer's
-# `[project.optional-dependencies]`.
-[project.optional-dependencies]
-db = [
+    # DB deps are core: `utl_shared.models` and `utl_shared.db.session` import SQLAlchemy
+    # at module load, so every service that imports the package needs them regardless of
+    # extras. Alembic is a runtime need for the `api` container (it applies migrations at
+    # startup) and for the shared `make migrate-*` targets.
     "sqlalchemy[asyncio]>=2.0.30",
     "asyncpg>=0.29",
     "alembic>=1.13",
+    # RAG helpers (`utl_shared.rag`) — used by both api (search) and ai-worker (ingest).
+    "qdrant-client>=1.11",
 ]
+
+# Feature-scoped extras. Enabled per-service (e.g. api needs [cache,messaging,security])
+# via `uv sync --extra cache ...` or by declaring them in the consumer's
+# `[project.optional-dependencies]`.
+[project.optional-dependencies]
 cache = [
     "redis>=5.0",
 ]

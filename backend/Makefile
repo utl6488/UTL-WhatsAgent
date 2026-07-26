@@ -17,7 +17,10 @@ COMPOSE_DEV   := $(COMPOSE) -f $(COMPOSE_DIR)/docker-compose.override.yml
 
 # Python tree touched by lint/format/typecheck. Extend as new services get real code.
 PY_SOURCES    := packages/shared-python/utl_shared services/api/app services/ai-worker/app
-PY_TYPECHECK  := packages/shared-python/utl_shared
+# Two `app` packages live at different paths — mypy can't diff both in one run because
+# the `app` module name collides. `typecheck` invokes mypy twice with disjoint targets.
+PY_TYPECHECK_A := packages/shared-python/utl_shared services/api/app
+PY_TYPECHECK_B := services/ai-worker/app
 
 .DEFAULT_GOAL := help
 
@@ -68,10 +71,10 @@ lock: ## Regenerate uv.lock without installing
 	uv lock
 
 .PHONY: lint
-lint: install ## Run ruff + black --check
+lint: install ## Run ruff + black --check (Python) + Node lint
 	uv run ruff check $(PY_SOURCES)
 	uv run black --check $(PY_SOURCES)
-	@echo "Node lint: not configured yet (Phase 5)"
+	@echo "Node lint: run \`make node-lint\` (blocking wiring lands in Phase 14 CI)"
 
 .PHONY: format
 format: install ## Auto-format Python sources
@@ -79,16 +82,40 @@ format: install ## Auto-format Python sources
 	uv run black $(PY_SOURCES)
 
 .PHONY: typecheck
-typecheck: install ## Run mypy --strict
-	uv run mypy $(PY_TYPECHECK)
-	@echo "Node typecheck: not configured yet (Phase 5)"
+typecheck: install node-install ## Run mypy --strict + Node tsc
+	uv run mypy $(PY_TYPECHECK_A)
+	uv run mypy $(PY_TYPECHECK_B)
+	$(MAKE) node-typecheck
 
 .PHONY: test
-test: test-unit ## Run the full test suite (unit only in Phase 1)
+test: test-unit test-worker node-test ## Run Python (api + ai-worker) + Node test suites
 
 .PHONY: test-unit
-test-unit: install ## Run unit tests
+test-unit: install ## Run shared-python + api unit tests
 	uv run pytest
+
+.PHONY: test-worker
+test-worker: install ## Run ai-worker unit tests (separate module namespace)
+	cd services/ai-worker && uv run pytest tests
+
+# ---- Node workspace (@utl/shared-node + @utl/whatsapp-gateway) -----------
+# npm workspaces at the backend root; run through `npm run --workspaces`.
+
+.PHONY: node-install
+node-install: ## Install Node workspace deps
+	npm install
+
+.PHONY: node-lint
+node-lint: node-install ## eslint on all Node workspaces
+	npm run lint --workspaces --if-present
+
+.PHONY: node-typecheck
+node-typecheck: node-install ## tsc --noEmit on all Node workspaces
+	npm run typecheck --workspaces --if-present
+
+.PHONY: node-test
+node-test: node-install ## vitest on all Node workspaces
+	npm run test --workspaces --if-present
 
 .PHONY: test-integration
 test-integration: ## Integration tests (added Phase 2+)
@@ -98,19 +125,33 @@ test-integration: ## Integration tests (added Phase 2+)
 test-e2e: ## Full-stack e2e tests (added Phase 5+)
 	@echo "test-e2e: not implemented yet (Phase 5+)"
 
-# ---- Migrations (Phase 2 wires the real Alembic env) ----------------------
+# ---- Migrations -----------------------------------------------------------
+# Alembic lives at `migrations/` and reads DATABASE_URL from the environment (see
+# migrations/env.py). Overriding `DATABASE_URL` on the command line targets a scratch
+# database — useful for tests: `DATABASE_URL=... make migrate-up`.
+
+ALEMBIC := uv run alembic -c migrations/alembic.ini
 
 .PHONY: migrate
-migrate: ## Create a new Alembic revision. Usage: make migrate m="message"
-	@echo "migrate: Alembic not initialized yet (Phase 2)"
+migrate: install ## Create a new Alembic revision. Usage: make migrate m="message"
+	@if [ -z "$(m)" ]; then echo "usage: make migrate m=\"message\"" >&2; exit 2; fi
+	$(ALEMBIC) revision --autogenerate -m "$(m)"
 
 .PHONY: migrate-up
-migrate-up: ## Apply migrations (idempotent)
-	@echo "migrate-up: Alembic not initialized yet (Phase 2)"
+migrate-up: install ## Apply all pending migrations (idempotent)
+	$(ALEMBIC) upgrade head
 
 .PHONY: migrate-down
-migrate-down: ## Roll back one migration
-	@echo "migrate-down: Alembic not initialized yet (Phase 2)"
+migrate-down: install ## Roll back one migration
+	$(ALEMBIC) downgrade -1
+
+.PHONY: migrate-current
+migrate-current: install ## Show current DB revision
+	$(ALEMBIC) current
+
+.PHONY: migrate-history
+migrate-history: install ## Show migration history
+	$(ALEMBIC) history --verbose
 
 # ---- Seed / shells --------------------------------------------------------
 

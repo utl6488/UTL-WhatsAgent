@@ -40,6 +40,9 @@ dev = [
     "ruff>=0.6",
     "black>=24.8",
     "types-redis",
+    # aiosqlite backs the TenantSession filter unit test — the ORM event listeners are
+    # dialect-agnostic, so no Postgres container is required for correctness on this path.
+    "aiosqlite>=0.20",
 ]
 
 # ---- Shared tool configs (single source of truth for all packages) -------
@@ -62,13 +65,17 @@ strict = true
 plugins = ["pydantic.mypy"]
 # Silence noise from third-party packages that ship no type stubs.
 [[tool.mypy.overrides]]
-module = ["structlog.*"]
+module = ["structlog.*", "aioboto3", "aioboto3.*", "pypdf", "pypdf.*", "tiktoken"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
+# Both `services/api` and `services/ai-worker` expose a top-level `app` package; they
+# can't share a single pythonpath. The default configuration here covers shared-python
+# + api. ai-worker is run separately (see Makefile `test-worker`).
 asyncio_mode = "auto"
 addopts = "-ra -q"
+pythonpath = ["services/api"]
 testpaths = [
     "packages/shared-python/tests",
-    # service test directories are added as they gain tests (Phase 3+ for api, Phase 6+ for ai-worker).
+    "services/api/tests",
 ]

@@ -1,0 +1,71 @@
+"""FastAPI service settings.
+
+Extends `utl_shared.config.BaseServiceSettings` with auth-specific knobs (JWT keys,
+TTLs, password hashing parameters, CORS, invite TTL). Values come from process env,
+falling back to safe local-dev defaults.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic import Field, SecretStr
+from pydantic_settings import SettingsConfigDict
+from utl_shared.config.settings import BaseServiceSettings
+
+_MODEL_CONFIG = SettingsConfigDict(
+    env_file=".env",
+    env_file_encoding="utf-8",
+    extra="ignore",
+    case_sensitive=False,
+)
+
+
+class ApiSettings(BaseServiceSettings):
+    """Composed service settings for the FastAPI app."""
+
+    model_config = _MODEL_CONFIG
+
+    api_host: str = Field(default="0.0.0.0", alias="API_HOST")
+    api_port: int = Field(default=8000, alias="API_PORT")
+    api_workers: int = Field(default=1, alias="API_WORKERS")
+
+    jwt_secret: SecretStr = Field(
+        default=SecretStr("change-me-in-prod-please-really"), alias="JWT_SECRET"
+    )
+    jwt_algorithm: str = Field(default="HS256", alias="JWT_ALGORITHM")
+    jwt_issuer: str = Field(default="utl-whatsagent", alias="JWT_ISSUER")
+    jwt_access_ttl_seconds: int = Field(default=15 * 60, alias="JWT_ACCESS_TTL_SECONDS")
+    jwt_refresh_ttl_seconds: int = Field(default=30 * 24 * 60 * 60, alias="JWT_REFRESH_TTL_SECONDS")
+
+    password_hash_time_cost: int = Field(default=3, alias="PASSWORD_HASH_TIME_COST")
+    password_hash_memory_cost: int = Field(default=64 * 1024, alias="PASSWORD_HASH_MEMORY_COST")
+    password_hash_parallelism: int = Field(default=2, alias="PASSWORD_HASH_PARALLELISM")
+
+    cors_allowed_origins: str = Field(default="http://localhost:3000", alias="CORS_ALLOWED_ORIGINS")
+
+    # KEK for at-rest encryption of stored secrets (e.g. WhatsApp access tokens).
+    # Dev default is intentionally weak; production must pass a strong random KEK via
+    # the secrets provider.
+    token_encryption_key: SecretStr = Field(
+        default=SecretStr("dev-only-not-secure-please-rotate-in-prod"),
+        alias="TOKEN_ENCRYPTION_KEY",
+    )
+
+    # KB pipeline: embedding dimensionality + max in-flight uploads. LiteLLM/OpenAI
+    # `text-embedding-3-small` is 1536 dims; keep this aligned with worker settings.
+    embedding_dims: int = Field(default=1536, alias="EMBEDDING_DIMS")
+    kb_upload_max_bytes: int = Field(default=25 * 1024 * 1024, alias="KB_UPLOAD_MAX_BYTES")
+
+    invite_token_ttl_hours: int = Field(default=72, alias="INVITE_TOKEN_TTL_HOURS")
+    smtp_url: str | None = Field(default=None, alias="SMTP_URL")
+    smtp_from: str = Field(default="noreply@utl-whatsagent.local", alias="SMTP_FROM")
+    public_base_url: str = Field(default="http://localhost:8000", alias="PUBLIC_BASE_URL")
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> ApiSettings:
+    return ApiSettings()
+
+
+__all__ = ["ApiSettings", "get_settings"]
