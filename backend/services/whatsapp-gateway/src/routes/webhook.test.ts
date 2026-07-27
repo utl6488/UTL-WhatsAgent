@@ -80,6 +80,8 @@ function baseEnv(): GatewayEnv {
     WEBHOOK_MAX_BODY_BYTES: 1_048_576,
     RABBITMQ_URL: "amqp://",
     DATABASE_URL: "postgres://",
+    TOKEN_ENCRYPTION_KEY: "unit-test-token-kek",
+    OUTBOUND_CONSUMER_ENABLED: "0",
   };
 }
 

@@ -35,6 +35,12 @@ class WorkerSettings(BaseServiceSettings):
     conversation_lock_wait_ms: int = Field(default=250, alias="CONVERSATION_LOCK_WAIT_MS")
     conversation_lock_max_wait_ms: int = Field(default=5_000, alias="CONVERSATION_LOCK_MAX_WAIT_MS")
 
+    # Phase 8 — LLM + embedding config. `LLM_PROVIDER=echo` is the escape hatch for
+    # dev/staging without API keys; production sets it to `litellm`.
+    llm_provider: str = Field(default="echo", alias="LLM_PROVIDER")
+    litellm_api_base: str | None = Field(default=None, alias="LITELLM_API_BASE")
+    embedding_dims: int = Field(default=1536, alias="EMBEDDING_DIMS")
+
 
 @lru_cache(maxsize=1)
 def get_worker_settings() -> WorkerSettings:

@@ -10,11 +10,6 @@ export default function ForgotPasswordPage() {
     <AuthCard
       title="Forgot your password?"
       description="Enter your email and we'll send you a reset link"
-      footer={{
-        text: "Remember your password?",
-        linkText: "Sign in",
-        href: "/login",
-      }}
     >
       <ForgotPasswordForm />
     </AuthCard>

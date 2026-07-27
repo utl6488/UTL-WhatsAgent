@@ -12,6 +12,10 @@ dependencies = [
     "aioboto3>=13.0",
     "pypdf>=4.3",
     "tiktoken>=0.7",
+    # Phase 8 — LangGraph AI worker MVP.
+    "litellm>=1.44",
+    "langdetect>=1.0.9",
+    "qdrant-client>=1.11",
 ]
 
 # See services/api/pyproject.toml for why `package = false` is set here.

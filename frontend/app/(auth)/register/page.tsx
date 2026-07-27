@@ -10,11 +10,6 @@ export default function RegisterPage() {
     <AuthCard
       title="Create your account"
       description="Get started with UTL-WhatsAgent"
-      footer={{
-        text: "Already have an account?",
-        linkText: "Sign in",
-        href: "/login",
-      }}
     >
       <RegisterForm />
     </AuthCard>

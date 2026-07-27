@@ -88,6 +88,12 @@ export const endpoints = {
         method: "POST",
         body: JSON.stringify(data),
       }),
+    handoff: (id: string) =>
+      apiFetch(`/api/v1/conversations/${id}/handoff`, { method: "POST" }),
+    release: (id: string) =>
+      apiFetch(`/api/v1/conversations/${id}/release`, { method: "POST" }),
+    markRead: (id: string) =>
+      apiFetch(`/api/v1/conversations/${id}/read`, { method: "POST" }),
     close: (id: string) =>
       apiFetch(`/api/v1/conversations/${id}/close`, { method: "POST" }),
   },
@@ -248,5 +254,14 @@ export const endpoints = {
         `/api/v1/logs${params ? "?" + new URLSearchParams(params) : ""}`
       ),
     detail: (id: string) => apiFetch(`/api/v1/logs/${id}`),
+  },
+
+  // -------------------------------------------------------------------------
+  // Admin — System Monitoring
+  // -------------------------------------------------------------------------
+  admin: {
+    systemHealth: () => apiFetch("/api/v1/admin/system/health"),
+    systemMetrics: () => apiFetch("/api/v1/admin/system/metrics"),
+    tenantHealth: () => apiFetch("/api/v1/admin/system/tenants"),
   },
 };

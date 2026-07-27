@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   MessageSquare,
@@ -64,9 +65,40 @@ export function Sidebar() {
       {/* Logo / Brand */}
       <div className="flex h-14 items-center border-b border-sidebar-border px-4">
         {!sidebarCollapsed && (
-          <span className="text-sm font-semibold text-sidebar-foreground">
-            WhatsAgent
-          </span>
+          <>
+            <Image
+              src="/logo-light.png"
+              alt="UTL"
+              width={80}
+              height={32}
+              className="block dark:hidden"
+            />
+            <Image
+              src="/logo-dark.png"
+              alt="UTL"
+              width={80}
+              height={32}
+              className="hidden dark:block"
+            />
+          </>
+        )}
+        {sidebarCollapsed && (
+          <>
+            <Image
+              src="/logo-light.png"
+              alt="UTL"
+              width={32}
+              height={32}
+              className="block dark:hidden"
+            />
+            <Image
+              src="/logo-dark.png"
+              alt="UTL"
+              width={32}
+              height={32}
+              className="hidden dark:block"
+            />
+          </>
         )}
       </div>
 

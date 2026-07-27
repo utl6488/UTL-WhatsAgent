@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import {
   Card,
   CardContent,
@@ -30,9 +31,22 @@ export function AuthCard({
     <Card className={cn("w-full max-w-md", className)}>
       <CardHeader className="text-center">
         <div className="mb-2 flex justify-center">
-          <div className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold text-lg">
-            U
-          </div>
+          <Image
+            src="/logo-light.png"
+            alt="UTL"
+            width={100}
+            height={40}
+            className="block dark:hidden"
+            style={{ width: "auto", height: "auto" }}
+          />
+          <Image
+            src="/logo-dark.png"
+            alt="UTL"
+            width={100}
+            height={40}
+            className="hidden dark:block"
+            style={{ width: "auto", height: "auto" }}
+          />
         </div>
         <CardTitle className="text-xl">{title}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}

@@ -59,9 +59,40 @@ class MessageListResponse(BaseModel):
     next_cursor: str | None = None
 
 
+class AgentReplyRequest(BaseModel):
+    """Body for `POST /conversations/{id}/messages` — the agent's outbound text."""
+
+    text: str
+    correlation_id: str | None = None
+
+
+class HandoffRequest(BaseModel):
+    """Body for `POST /conversations/{id}/handoff` — optional target agent + reason."""
+
+    assigned_agent_id: uuid.UUID | None = None
+    reason: str | None = None
+
+
+class ReleaseRequest(BaseModel):
+    """Body for `POST /conversations/{id}/release` — reason for handing back to bot."""
+
+    reason: str | None = None
+    close: bool = False
+
+
+class PresenceHeartbeatResponse(BaseModel):
+    agent_id: uuid.UUID
+    company_id: uuid.UUID
+    at: datetime
+
+
 __all__ = [
+    "AgentReplyRequest",
     "ConversationListResponse",
     "ConversationResponse",
+    "HandoffRequest",
     "MessageListResponse",
     "MessageResponse",
+    "PresenceHeartbeatResponse",
+    "ReleaseRequest",
 ]

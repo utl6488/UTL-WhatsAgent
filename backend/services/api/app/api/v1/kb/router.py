@@ -37,10 +37,12 @@ from app.deps.services import (
     get_embedding_client,
     get_kb_service,
     get_qdrant_wrapper,
+    get_semantic_cache_invalidator,
 )
 from app.kb.service import KbIngestService, KbSourceError
 from app.kb.ssrf import SsrfViolationError
 from app.services.audit import record_audit
+from app.services.semantic_cache_invalidator import SemanticCacheInvalidator
 
 router = APIRouter(prefix="/kb", tags=["kb"])
 
@@ -211,6 +213,7 @@ async def delete_document(
     user: Annotated[AuthenticatedUser, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
     qdrant: Annotated[QdrantWrapper, Depends(get_qdrant_wrapper)],
+    invalidator: Annotated[SemanticCacheInvalidator, Depends(get_semantic_cache_invalidator)],
 ) -> None:
     doc = await _load_document(session, document_id, user.company_id)
 
@@ -220,6 +223,10 @@ async def delete_document(
         await qdrant.delete_document(user.company_id, point_ids)
 
     await session.delete(doc)
+
+    # KB changed → previously-cached answers may reference stale facts; drop them.
+    cache_dropped = await invalidator.invalidate_company(session, company_id=user.company_id)
+
     record_audit(
         session,
         company_id=user.company_id,
@@ -227,7 +234,7 @@ async def delete_document(
         action="kb.document.delete",
         resource_type="kb_document",
         resource_id=str(document_id),
-        details={"chunk_count": len(point_ids)},
+        details={"chunk_count": len(point_ids), "semcache_dropped": cache_dropped},
         ip=_client_ip(request),
         user_agent=request.headers.get("user-agent"),
     )

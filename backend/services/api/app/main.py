@@ -14,11 +14,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from utl_shared.observability import configure_logging, get_logger
 
+from app.api.v1.ai.router import router as ai_router
 from app.api.v1.auth.router import router as auth_router
 from app.api.v1.companies.router import router as companies_router
 from app.api.v1.conversations.router import router as conversations_router
 from app.api.v1.kb.router import router as kb_router
 from app.api.v1.permissions.router import router as permissions_router
+from app.api.v1.prompts.router import router as prompts_router
 from app.api.v1.roles.router import router as roles_router
 from app.api.v1.users.router import invites_router
 from app.api.v1.users.router import router as users_router
@@ -68,6 +70,8 @@ def create_app() -> FastAPI:
     app.include_router(whatsapp_router, prefix="/api/v1")
     app.include_router(conversations_router, prefix="/api/v1")
     app.include_router(kb_router, prefix="/api/v1")
+    app.include_router(ai_router, prefix="/api/v1")
+    app.include_router(prompts_router, prefix="/api/v1")
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

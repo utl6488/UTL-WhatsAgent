@@ -20,6 +20,8 @@ from utl_shared.rag import (
 from app.core.settings import ApiSettings, get_settings
 from app.db.engine import get_session_factory
 from app.email.sender import EmailSender, build_email_sender
+from app.handoff import AgentOutboundPublisher, InMemoryAgentOutbound
+from app.handoff.presence_store import InMemoryPresenceStore, PresenceStore
 from app.kb.object_store import InMemoryObjectStore, ObjectStore, S3ObjectStore
 from app.kb.publisher import InMemoryKbIngestPublisher, KbIngestPublisher
 from app.kb.service import KbIngestService
@@ -30,6 +32,7 @@ from app.services.auth_service import AuthService
 from app.services.invite_service import InviteService
 from app.services.refresh_token_service import RefreshTokenService
 from app.services.registration_service import RegistrationService
+from app.services.semantic_cache_invalidator import SemanticCacheInvalidator
 
 
 @lru_cache(maxsize=1)
@@ -138,6 +141,29 @@ def get_kb_service() -> KbIngestService:
 
 
 @lru_cache(maxsize=1)
+def get_agent_outbound_publisher() -> AgentOutboundPublisher:
+    """Agent-reply publisher. In-memory in dev/tests; production wires an AMQP channel."""
+
+    return InMemoryAgentOutbound()
+
+
+@lru_cache(maxsize=1)
+def get_presence_store() -> PresenceStore:
+    """Agent presence tracker. In-memory in dev/tests; Redis-backed in prod."""
+
+    return InMemoryPresenceStore()
+
+
+@lru_cache(maxsize=1)
+def get_semantic_cache_invalidator() -> SemanticCacheInvalidator:
+    """No Redis/Qdrant wiring yet at the api layer — invalidator falls back to the
+    Postgres-only path, which is enough to satisfy the Phase 10 exit criteria (the
+    worker's own lookups miss on a deleted row, so the reply is regenerated)."""
+
+    return SemanticCacheInvalidator()
+
+
+@lru_cache(maxsize=1)
 def get_qdrant_wrapper() -> QdrantWrapper:
     """Qdrant client. Fake by default so the API test suite has no docker dependency.
 
@@ -166,6 +192,7 @@ async def get_system_session() -> AsyncIterator[AsyncSession]:
 
 
 __all__ = [
+    "get_agent_outbound_publisher",
     "get_auth_service",
     "get_email_sender",
     "get_embedding_client",
@@ -175,9 +202,11 @@ __all__ = [
     "get_kb_service",
     "get_object_store",
     "get_password_hasher",
+    "get_presence_store",
     "get_qdrant_wrapper",
     "get_refresh_token_service",
     "get_registration_service",
+    "get_semantic_cache_invalidator",
     "get_system_session",
     "get_token_cipher",
 ]

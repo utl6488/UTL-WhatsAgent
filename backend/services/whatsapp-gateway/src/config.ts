@@ -20,6 +20,16 @@ export const gatewayEnvSchema = sharedEnvSchema.extend({
 
   RABBITMQ_URL: z.string().default("amqp://guest:guest@localhost:5672/"),
   DATABASE_URL: z.string().default("postgresql://utl:utl@localhost:5432/utl"),
+
+  // KEK used by the outbound consumer to decrypt the WhatsApp access token before
+  // calling Meta Graph. Must match the api's `TOKEN_ENCRYPTION_KEY`.
+  TOKEN_ENCRYPTION_KEY: z.string().default("dev-only-not-secure-please-rotate-in-prod"),
+
+  // Turn the outbound consumer off in the api-only or webhook-only deploys where it
+  // isn't wanted. Default on so `make dev` runs both halves.
+  OUTBOUND_CONSUMER_ENABLED: z
+    .union([z.literal("1"), z.literal("0"), z.literal("true"), z.literal("false")])
+    .default("1"),
 });
 
 export type GatewayEnv = z.infer<typeof gatewayEnvSchema>;

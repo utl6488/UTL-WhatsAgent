@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getServerSession } from "@/lib/auth/session";
 import { AppShell } from "@/components/layout/AppShell";
+import { SocketProvider } from "@/components/providers/SocketProvider";
 
 export default async function DashboardLayout({
   children,
@@ -13,5 +14,9 @@ export default async function DashboardLayout({
   //   redirect("/login");
   // }
 
-  return <AppShell>{children}</AppShell>;
+  return (
+    <SocketProvider>
+      <AppShell>{children}</AppShell>
+    </SocketProvider>
+  );
 }

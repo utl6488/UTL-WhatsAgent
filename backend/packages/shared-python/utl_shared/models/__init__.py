@@ -5,6 +5,12 @@ Importing this package is what registers every model on `Base.metadata`. Alembic
 phases must also be re-exported here so autogenerate sees them.
 """
 
+from utl_shared.models.ai import (
+    DEFAULT_PROMPT_NAME,
+    DEFAULT_SYSTEM_MESSAGE,
+    AiConfig,
+    Prompt,
+)
 from utl_shared.models.audit import AuditLog
 from utl_shared.models.base import (
     NAMING_CONVENTION,
@@ -44,7 +50,9 @@ from utl_shared.models.enums import (
 )
 from utl_shared.models.invite import InviteToken
 from utl_shared.models.kb import KbChunk, KbDocument
+from utl_shared.models.llm_usage import LlmUsage
 from utl_shared.models.rbac import Permission, Role, RolePermission, UserRole
+from utl_shared.models.semantic_cache import SemanticCacheEntry
 from utl_shared.models.user import RefreshToken, User
 from utl_shared.models.webhook import WebhookEvent
 from utl_shared.models.whatsapp import WhatsAppAccount
@@ -52,6 +60,8 @@ from utl_shared.models.whatsapp import WhatsAppAccount
 __all__ = [
     "COMPANY_STATUS_ENUM",
     "CONVERSATION_STATUS_ENUM",
+    "DEFAULT_PROMPT_NAME",
+    "DEFAULT_SYSTEM_MESSAGE",
     "KB_DOCUMENT_STATUS_ENUM",
     "KB_SOURCE_TYPE_ENUM",
     "MESSAGE_CONTENT_TYPE_ENUM",
@@ -62,6 +72,7 @@ __all__ = [
     "USER_STATUS_ENUM",
     "WEBHOOK_SOURCE_ENUM",
     "WEBHOOK_STATUS_ENUM",
+    "AiConfig",
     "AuditLog",
     "Base",
     "BillingPlan",
@@ -74,6 +85,7 @@ __all__ = [
     "KbDocument",
     "KbDocumentStatus",
     "KbSourceType",
+    "LlmUsage",
     "Message",
     "MessageAttachment",
     "MessageContentType",
@@ -81,9 +93,11 @@ __all__ = [
     "MessageSenderType",
     "MessageStatus",
     "Permission",
+    "Prompt",
     "RefreshToken",
     "Role",
     "RolePermission",
+    "SemanticCacheEntry",
     "SoftDeleteMixin",
     "TenantMixin",
     "TimestampMixin",
