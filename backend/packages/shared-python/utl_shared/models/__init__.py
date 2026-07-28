@@ -21,7 +21,13 @@ from utl_shared.models.base import (
     metadata,
     uuid_pk,
 )
-from utl_shared.models.billing import BillingPlan
+from utl_shared.models.billing import (
+    BillingPlan,
+    Invoice,
+    Subscription,
+    UsageDailyRollup,
+    UsageMonthlyRollup,
+)
 from utl_shared.models.company import Company
 from utl_shared.models.conversation import Conversation, Message, MessageAttachment
 from utl_shared.models.enums import (
@@ -80,6 +86,7 @@ __all__ = [
     "CompanyStatus",
     "Conversation",
     "ConversationStatus",
+    "Invoice",
     "InviteToken",
     "KbChunk",
     "KbDocument",
@@ -99,8 +106,11 @@ __all__ = [
     "RolePermission",
     "SemanticCacheEntry",
     "SoftDeleteMixin",
+    "Subscription",
     "TenantMixin",
     "TimestampMixin",
+    "UsageDailyRollup",
+    "UsageMonthlyRollup",
     "User",
     "UserRole",
     "UserStatus",

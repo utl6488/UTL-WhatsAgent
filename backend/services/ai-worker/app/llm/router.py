@@ -29,7 +29,7 @@ from utl_shared.models import AiConfig
 from utl_shared.observability import get_logger
 
 from app.ai.llm import LLMClient, LLMMessage, LLMResult
-from app.llm.budget_guard import BudgetExceeded, BudgetGuard
+from app.llm.budget_guard import BudgetExceeded, BudgetGuard, effective_caps_for
 from app.llm.cost_tracker import CostTracker
 
 _log = get_logger(__name__)
@@ -116,10 +116,18 @@ class LLMRouter:
         """Attempt the plan in order. Return the first success + every attempt so far."""
 
         if self._budget_guard is not None:
+            # Phase 12: fold the plan's monthly + daily ceilings onto the tenant's
+            # per-tenant AiConfig override. `effective_caps_for` picks the lower of
+            # (tenant override, plan monthly) and returns the plan's daily cap
+            # verbatim (tenants can't override day-level).
+            caps = await effective_caps_for(
+                session, company_id=config.company_id, ai_config=config
+            )
             await self._budget_guard.check(
                 session,
                 company_id=config.company_id,
-                cap_usd=Decimal(config.budget_usd_month or 0),
+                cap_usd=caps.monthly_usd,
+                daily_cap_usd=caps.daily_usd,
             )
 
         attempts: list[RouterAttempt] = []

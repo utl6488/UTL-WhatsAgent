@@ -57,6 +57,37 @@ def _ensure_canonical_keys(_logger: Any, _method: str, event_dict: EventDict) ->
     return event_dict
 
 
+def _inject_otel_trace_context(
+    _logger: Any, _method: str, event_dict: EventDict
+) -> EventDict:
+    """Populate `trace_id` + `span_id` from the currently-active OTel span, if any.
+
+    Soft-imports opentelemetry so this processor is a no-op when the SDK isn't
+    installed — that preserves the "observability optional" contract.
+
+    Explicitly bound context values (via `bind_context(trace_id=...)`) win over the
+    OTel-derived values because callers may want to force a synthetic id in tests.
+    """
+
+    if event_dict.get("trace_id") is not None and event_dict.get("span_id") is not None:
+        return event_dict
+    try:
+        from opentelemetry import trace as _otel_trace
+    except ImportError:
+        return event_dict
+
+    span = _otel_trace.get_current_span()
+    ctx = span.get_span_context() if span is not None else None
+    if ctx is None or not ctx.is_valid:
+        return event_dict
+
+    if event_dict.get("trace_id") is None:
+        event_dict["trace_id"] = f"{ctx.trace_id:032x}"
+    if event_dict.get("span_id") is None:
+        event_dict["span_id"] = f"{ctx.span_id:016x}"
+    return event_dict
+
+
 def configure_logging(
     *,
     service_name: str,
@@ -81,6 +112,10 @@ def configure_logging(
         structlog.processors.TimeStamper(fmt="iso", utc=True),
         structlog.processors.StackInfoRenderer(),
         structlog.processors.format_exc_info,
+        # Order matters: OTel injection runs BEFORE `_ensure_canonical_keys` so the
+        # trace id survives, but AFTER `merge_contextvars` so a caller-bound trace_id
+        # takes precedence.
+        _inject_otel_trace_context,
         _ensure_canonical_keys,
         _rename_event_key,
     ]

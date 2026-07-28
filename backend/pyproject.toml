@@ -43,6 +43,8 @@ dev = [
     # aiosqlite backs the TenantSession filter unit test — the ORM event listeners are
     # dialect-agnostic, so no Postgres container is required for correctness on this path.
     "aiosqlite>=0.20",
+    # Phase 13 — Prometheus rule-file validation test parses YAML directly.
+    "pyyaml>=6.0",
 ]
 
 # ---- Shared tool configs (single source of truth for all packages) -------

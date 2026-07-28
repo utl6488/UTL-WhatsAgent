@@ -62,6 +62,21 @@ class ApiSettings(BaseServiceSettings):
     smtp_from: str = Field(default="noreply@utl-whatsagent.local", alias="SMTP_FROM")
     public_base_url: str = Field(default="http://localhost:8000", alias="PUBLIC_BASE_URL")
 
+    # Phase 12: rollup + invoice + partition-roll jobs run in-process via APScheduler.
+    # Off by default so unit tests + one-shot CLI invocations don't spawn a background
+    # thread; enabled explicitly in dev/staging/prod compose files.
+    enable_scheduler: bool = Field(default=False, alias="ENABLE_SCHEDULER")
+    # Per-tenant rpm enforcement (Phase 12). Off by default so tests don't need Redis;
+    # compose files flip it on. Falls open (log-and-allow) if Redis is unreachable.
+    enable_rate_limit: bool = Field(default=False, alias="ENABLE_RATE_LIMIT")
+
+    # Phase 13 observability toggles. `enable_otel` installs the tracer + meter
+    # providers + auto-instruments FastAPI/HTTPX/asyncpg/aio-pika/redis; `enable_metrics`
+    # mounts `/metrics`. Both off in unit tests to avoid a live OTLP dial-out attempt
+    # and a Prometheus asgi app on every TestClient.
+    enable_otel: bool = Field(default=False, alias="ENABLE_OTEL")
+    enable_metrics: bool = Field(default=False, alias="ENABLE_METRICS")
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> ApiSettings:

@@ -1,0 +1,90 @@
+# Multi-window multi-burn alert rules for the three headline SLOs.
+#
+# The convention (from Google's SRE workbook, ch. 5): two windows in parallel —
+# a short "fast" one (5m) and a long "slow" one (1h). Both must be burning the
+# error budget faster than N× to fire, which suppresses one-off spikes without
+# masking a sustained regression.
+#
+# Burn-rate thresholds are calibrated for a 30-day SLO window with a 1% budget
+# (i.e. 99% success). Adjust per-SLO below when the target changes.
+
+groups:
+  - name: slo.webhook_latency
+    interval: 30s
+    rules:
+      # SLO: 99% of /webhook responses under 500ms over 30 days.
+      # A 14× burn over 1h + a 14× burn over 5m consumes ~2% of the monthly budget.
+      - alert: WebhookLatencyBurnFast
+        expr: |
+          (
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_server_request_duration_seconds_bucket{job="whatsapp-gateway",http_route="/webhook"}[5m]))
+            ) > 0.5
+          )
+          and
+          (
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_server_request_duration_seconds_bucket{job="whatsapp-gateway",http_route="/webhook"}[1h]))
+            ) > 0.5
+          )
+        for: 2m
+        labels:
+          severity: page
+          slo: webhook_latency
+        annotations:
+          summary: "Webhook p95 latency above SLO on both 5m and 1h windows"
+          runbook_url: "backend/docs/runbooks/slo-webhook-latency.md"
+
+  - name: slo.ai_worker_latency
+    interval: 30s
+    rules:
+      - alert: AIWorkerEndToEndLatencyBurn
+        expr: |
+          (
+            histogram_quantile(0.95,
+              sum by (le) (rate(messaging_receive_duration_bucket{job="ai-worker"}[5m]))
+            ) > 5
+          )
+          and
+          (
+            histogram_quantile(0.95,
+              sum by (le) (rate(messaging_receive_duration_bucket{job="ai-worker"}[1h]))
+            ) > 5
+          )
+        for: 5m
+        labels:
+          severity: ticket
+          slo: ai_worker_latency
+        annotations:
+          summary: "AI worker end-to-end p95 > 5s across 5m + 1h"
+          runbook_url: "backend/docs/runbooks/README.md"
+
+  - name: queue.dlq_growth
+    interval: 30s
+    rules:
+      - alert: DlqGrowingSustained
+        expr: |
+          sum by (queue) (increase(rabbitmq_queue_messages{queue=~".*\\.dlq"}[10m])) > 0
+        for: 10m
+        labels:
+          severity: page
+          area: messaging
+        annotations:
+          summary: "Dead-letter queue {{ $labels.queue }} growing over the last 10m"
+          runbook_url: "backend/docs/runbooks/dlq-growth.md"
+
+  # Synthetic "slow query" rule — flips true when the artificial
+  # `synthetic_slow_query_seconds` gauge exceeds 1s. Used by the Phase 13
+  # exit-criteria test to prove alert evaluation end-to-end without needing
+  # real production traffic.
+  - name: synthetic.slow_query
+    interval: 15s
+    rules:
+      - alert: SyntheticSlowQuery
+        expr: max(synthetic_slow_query_seconds) > 1
+        for: 1m
+        labels:
+          severity: info
+          synthetic: "true"
+        annotations:
+          summary: "Synthetic slow-query gauge tripped (test harness)"

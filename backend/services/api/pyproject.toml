@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "UTL-WhatsAgent FastAPI service (admin + tenant APIs)."
 requires-python = ">=3.12"
 dependencies = [
-    "utl-shared",  # resolved via workspace source in root pyproject.toml
+    "utl-shared[observability]",  # resolved via workspace source in root pyproject.toml
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
     "python-multipart>=0.0.9",
@@ -14,6 +14,8 @@ dependencies = [
     "httpx>=0.27",  # used by starlette TestClient and internal HTTP calls
     "aioboto3>=13.0",  # S3/MinIO async client for KB uploads
     "aio-pika>=9.4",  # publishes to `kb.ingest` on document create
+    "apscheduler>=3.10",  # Phase 12 rollup + invoice + partition-roll cron
+    "redis>=5.0",  # Phase 12 rate limiter (async client)
 ]
 
 # This service is a deploy unit, not a distributable library. `package = false` tells uv

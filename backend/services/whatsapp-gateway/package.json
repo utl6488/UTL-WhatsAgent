@@ -18,12 +18,19 @@
     "dev": "tsx watch src/main.ts"
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.53.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.55.0",
+    "@opentelemetry/resources": "^1.28.0",
+    "@opentelemetry/sdk-node": "^0.55.0",
+    "@opentelemetry/semantic-conventions": "^1.28.0",
     "@utl/shared-node": "*",
     "amqplib": "^0.10.4",
     "awilix": "^10.0.2",
     "fastify": "^4.28.1",
     "pg": "^8.12.0",
     "pino": "^9.3.2",
+    "prom-client": "^15.1.3",
     "zod": "^3.23.8"
   },
   "devDependencies": {

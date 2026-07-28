@@ -11,7 +11,15 @@ import redis.asyncio as redis_async
 from aio_pika.abc import AbstractIncomingMessage
 from utl_shared.db.engine import build_session_factory, get_engine
 from utl_shared.messaging import RedisReplyBus
-from utl_shared.observability import bind_context, configure_logging, get_logger
+from utl_shared.observability import (
+    bind_context,
+    configure_logging,
+    configure_otel,
+    extract_trace_context,
+    get_logger,
+    init_sentry,
+    shutdown_otel,
+)
 from utl_shared.rag import FakeQdrantClient, QdrantClientProtocol, QdrantWrapper
 
 from app.ai import EchoLLMClient, LiteLLMClient, LLMClient
@@ -24,17 +32,57 @@ from app.handoff.presence import PresenceRedis
 from app.llm import BudgetGuard, CostTracker, LLMRouter
 from app.locks import ConversationLocker, RedisLike
 from app.memory import LongTermSummarizer, ShortTermMemory
+from app.metrics_server import MetricsServer
 from app.outbound import AmqpOutboundPublisher
 from app.settings import WorkerSettings, get_worker_settings
 
 _log = get_logger(__name__)
 
 
-async def _consume_inbound(message: AbstractIncomingMessage, consumer: InboundConsumer) -> None:
+def _headers_dict(message: AbstractIncomingMessage) -> dict[str, Any]:
+    """aio-pika hands headers back as a plain dict on `message.headers`."""
+
+    return dict(message.headers or {})
+
+
+async def _consume_with_span(
+    message: AbstractIncomingMessage,
+    *,
+    span_name: str,
+    handler: Any,
+) -> None:
+    """Wrap an aio-pika consumer callback in a span parented on the publisher's traceparent.
+
+    Runs `handler(body, correlation_id)` inside a `start_as_current_span` so the
+    span_id/trace_id show up on every log line the handler emits (via the OTel-aware
+    structlog processor). Falls through unwrapped if OTel isn't installed.
+    """
+
     correlation_id = message.correlation_id or (message.message_id or "-")
     bind_context(correlation_id=correlation_id)
+
+    parent_ctx = extract_trace_context(_headers_dict(message))
     try:
-        await consumer.handle(message.body, correlation_id)
+        from opentelemetry import trace as _otel_trace
+
+        tracer = _otel_trace.get_tracer("ai-worker.consumer")
+        span_cm = tracer.start_as_current_span(span_name, context=parent_ctx)
+    except ImportError:
+        span_cm = None
+
+    if span_cm is None:
+        await handler(message.body, correlation_id)
+        return
+
+    with span_cm:
+        await handler(message.body, correlation_id)
+
+
+async def _consume_inbound(message: AbstractIncomingMessage, consumer: InboundConsumer) -> None:
+    try:
+        await _consume_with_span(
+            message, span_name="whatsapp.inbound consume", handler=consumer.handle
+        )
         await message.ack()
     except Exception as exc:
         _log.exception("inbound.failed", err=str(exc))
@@ -42,10 +90,10 @@ async def _consume_inbound(message: AbstractIncomingMessage, consumer: InboundCo
 
 
 async def _consume_status(message: AbstractIncomingMessage, consumer: StatusConsumer) -> None:
-    correlation_id = message.correlation_id or (message.message_id or "-")
-    bind_context(correlation_id=correlation_id)
     try:
-        await consumer.handle(message.body, correlation_id)
+        await _consume_with_span(
+            message, span_name="whatsapp.status consume", handler=consumer.handle
+        )
         await message.ack()
     except Exception as exc:
         _log.exception("status.failed", err=str(exc))
@@ -163,26 +211,60 @@ async def _run(settings: WorkerSettings) -> None:
     await inbound_queue.consume(lambda msg: _consume_inbound(msg, inbound))
     await status_queue.consume(lambda msg: _consume_status(msg, status))
 
+    metrics_server: MetricsServer | None = None
+    if settings.enable_metrics:
+        metrics_server = MetricsServer(port=settings.metrics_port)
+        await metrics_server.start()
+
     _log.info(
         "worker.ready",
         prefetch=settings.worker_prefetch,
         inbound_queue=settings.inbound_queue,
         status_queue=settings.status_queue,
         llm_provider=settings.llm_provider,
+        metrics_port=settings.metrics_port if settings.enable_metrics else None,
     )
 
     await stop_event.wait()
 
+    if metrics_server is not None:
+        await metrics_server.stop()
     await channel.close()
     await connection.close()
     await redis_client.close()
     await engine.dispose()
+    shutdown_otel()
 
 
 def main() -> None:
     settings = get_worker_settings()
     configure_logging(service_name=settings.shared.service_name, level=settings.shared.log_level)
-    _log.info("worker.starting", env=settings.shared.app_env.value)
+
+    if settings.enable_otel:
+        configure_otel(
+            service_name=settings.shared.service_name,
+            resource_attrs={"deployment.environment": settings.shared.app_env.value},
+            otlp_endpoint=settings.observability.otel_exporter_otlp_endpoint,
+            sample_ratio=settings.observability.otel_traces_sample_ratio,
+        )
+
+    sentry_dsn = (
+        settings.observability.sentry_dsn.get_secret_value()
+        if settings.observability.sentry_dsn is not None
+        else None
+    )
+    init_sentry(
+        service_name=settings.shared.service_name,
+        dsn=sentry_dsn,
+        environment=settings.shared.app_env.value,
+    )
+
+    _log.info(
+        "worker.starting",
+        env=settings.shared.app_env.value,
+        otel_enabled=settings.enable_otel,
+        metrics_enabled=settings.enable_metrics,
+    )
     asyncio.run(_run(settings))
 
 

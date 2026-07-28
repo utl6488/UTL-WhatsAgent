@@ -4,10 +4,11 @@ version = "0.1.0"
 description = "UTL-WhatsAgent LangGraph AI worker."
 requires-python = ">=3.12"
 dependencies = [
-    "utl-shared",  # resolved via workspace source in root pyproject.toml
+    "utl-shared[observability]",  # resolved via workspace source in root pyproject.toml
     "aio-pika>=9.4",
     "redis>=5.0",
     "orjson>=3.10",
+    "aiohttp>=3.10",  # /metrics side-car HTTP server (Phase 13)
     # KB ingestion side.
     "aioboto3>=13.0",
     "pypdf>=4.3",

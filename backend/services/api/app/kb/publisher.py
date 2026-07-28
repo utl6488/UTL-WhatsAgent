@@ -60,6 +60,7 @@ class AmqpKbIngestPublisher:
 
     async def publish(self, job: KbIngestJob) -> None:
         import aio_pika
+        from utl_shared.observability import inject_trace_headers
 
         exchange = await self._ensure_exchange()
         payload = {
@@ -70,16 +71,19 @@ class AmqpKbIngestPublisher:
             "source_uri": job.source_uri,
             "mime_type": job.mime_type,
         }
+        headers: dict[str, Any] = {
+            "company_id": str(job.company_id),
+            "schema_version": "1.0.0",
+            "source": "kb.upload",
+        }
+        # W3C traceparent + tracestate go on the same dict — Phase 13.
+        inject_trace_headers(headers)
         message = aio_pika.Message(
             body=orjson.dumps(payload),
             content_type="application/json",
             delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
             correlation_id=job.correlation_id,
-            headers={
-                "company_id": str(job.company_id),
-                "schema_version": "1.0.0",
-                "source": "kb.upload",
-            },
+            headers=headers,
         )
         await exchange.publish(message, routing_key="ingest")
 

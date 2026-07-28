@@ -12,10 +12,19 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from utl_shared.observability import configure_logging, get_logger
+from utl_shared.observability import (
+    configure_logging,
+    configure_otel,
+    get_logger,
+    init_sentry,
+    instrument_fastapi,
+    shutdown_otel,
+)
 
 from app.api.v1.ai.router import router as ai_router
+from app.api.v1.analytics.router import router as analytics_router
 from app.api.v1.auth.router import router as auth_router
+from app.api.v1.billing.router import router as billing_router
 from app.api.v1.companies.router import router as companies_router
 from app.api.v1.conversations.router import router as conversations_router
 from app.api.v1.kb.router import router as kb_router
@@ -26,22 +35,61 @@ from app.api.v1.users.router import invites_router
 from app.api.v1.users.router import router as users_router
 from app.api.v1.whatsapp.router import router as whatsapp_router
 from app.core.settings import get_settings
+from app.db.engine import get_session_factory
+from app.deps.services import get_jwt_service
+from app.middleware.rate_limit import RateLimitMiddleware
+from app.tasks.scheduler import SchedulerRunner
 
 _log = get_logger(__name__)
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     configure_logging(service_name=settings.shared.service_name, level=settings.shared.log_level)
+
+    if settings.enable_otel:
+        configure_otel(
+            service_name=settings.shared.service_name,
+            resource_attrs={"deployment.environment": settings.shared.app_env.value},
+            otlp_endpoint=settings.observability.otel_exporter_otlp_endpoint,
+            sample_ratio=settings.observability.otel_traces_sample_ratio,
+        )
+        instrument_fastapi(app)
+
+    sentry_dsn = (
+        settings.observability.sentry_dsn.get_secret_value()
+        if settings.observability.sentry_dsn is not None
+        else None
+    )
+    init_sentry(
+        service_name=settings.shared.service_name,
+        dsn=sentry_dsn,
+        environment=settings.shared.app_env.value,
+    )
+
     _log.info(
         "api.startup",
         env=settings.shared.app_env.value,
         api_port=settings.api_port,
         jwt_algorithm=settings.jwt_algorithm,
+        scheduler_enabled=settings.enable_scheduler,
+        otel_enabled=settings.enable_otel,
+        metrics_enabled=settings.enable_metrics,
     )
-    yield
-    _log.info("api.shutdown")
+
+    scheduler: SchedulerRunner | None = None
+    if settings.enable_scheduler:
+        scheduler = SchedulerRunner(get_session_factory())
+        scheduler.start()
+
+    try:
+        yield
+    finally:
+        if scheduler is not None:
+            scheduler.shutdown()
+        shutdown_otel()
+        _log.info("api.shutdown")
 
 
 def create_app() -> FastAPI:
@@ -61,6 +109,20 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    if settings.enable_rate_limit:
+        # Import lazily so unit tests without redis installed don't have to sidestep it.
+        from redis.asyncio import Redis
+
+        redis_client = Redis.from_url(
+            settings.datastores.redis_url, encoding="utf-8", decode_responses=True
+        )
+        app.add_middleware(
+            RateLimitMiddleware,
+            redis=redis_client,
+            session_factory=get_session_factory(),
+            jwt_service=get_jwt_service(),
+        )
+
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(companies_router, prefix="/api/v1")
     app.include_router(users_router, prefix="/api/v1")
@@ -72,6 +134,16 @@ def create_app() -> FastAPI:
     app.include_router(kb_router, prefix="/api/v1")
     app.include_router(ai_router, prefix="/api/v1")
     app.include_router(prompts_router, prefix="/api/v1")
+    app.include_router(analytics_router, prefix="/api/v1")
+    app.include_router(billing_router, prefix="/api/v1")
+
+    if settings.enable_metrics:
+        # Mount Prometheus text-exposition as an ASGI sub-app at /metrics. Backed by
+        # the default `prometheus_client.REGISTRY`, which `PrometheusMetricReader`
+        # (installed by `configure_otel`) registers OTel-derived metrics into.
+        from prometheus_client import make_asgi_app
+
+        app.mount("/metrics", make_asgi_app())
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

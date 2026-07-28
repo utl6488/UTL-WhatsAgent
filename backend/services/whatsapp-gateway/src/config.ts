@@ -30,6 +30,18 @@ export const gatewayEnvSchema = sharedEnvSchema.extend({
   OUTBOUND_CONSUMER_ENABLED: z
     .union([z.literal("1"), z.literal("0"), z.literal("true"), z.literal("false")])
     .default("1"),
+
+  // Phase 13 observability toggles. OTel bootstraps the SDK-node with the auto-
+  // instrumentations bundle; metrics exposes GET /metrics with prom-client
+  // process/gc collectors. Both default off so unit tests + local runs without a
+  // collector don't drag in the whole stack.
+  ENABLE_OTEL: z
+    .union([z.literal("1"), z.literal("0"), z.literal("true"), z.literal("false")])
+    .default("0"),
+  ENABLE_METRICS: z
+    .union([z.literal("1"), z.literal("0"), z.literal("true"), z.literal("false")])
+    .default("0"),
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().default("http://localhost:4318"),
 });
 
 export type GatewayEnv = z.infer<typeof gatewayEnvSchema>;

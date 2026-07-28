@@ -74,20 +74,23 @@ class AmqpOutboundPublisher:
 
     async def publish(self, message: OutboundMessage) -> None:
         import aio_pika
+        from utl_shared.observability import inject_trace_headers
 
         exchange = await self._ensure_exchange()
         body = orjson.dumps(message.to_payload())
+        headers: dict[str, Any] = {
+            "company_id": str(message.company_id),
+            "schema_version": "1.0.0",
+            "source": "ai-worker",
+        }
+        inject_trace_headers(headers)
         amqp_message = aio_pika.Message(
             body=body,
             content_type="application/json",
             delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
             message_id=str(message.message_id),
             correlation_id=message.correlation_id,
-            headers={
-                "company_id": str(message.company_id),
-                "schema_version": "1.0.0",
-                "source": "ai-worker",
-            },
+            headers=headers,
         )
         await exchange.publish(amqp_message, routing_key=f"send.{message.company_id}")
 
