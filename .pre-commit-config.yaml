@@ -1,0 +1,48 @@
+# Pre-commit hooks. Install once per dev machine:
+#
+#     pip install pre-commit
+#     pre-commit install
+#
+# The heavy hooks (mypy, npm audit) are left in CI so a `git commit` stays snappy.
+# What runs here is stuff that (a) catches leaks before they leave your laptop or
+# (b) auto-fixes trivial style issues.
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: |
+          (?x)^(
+            backend/migrations/.*|
+            .*\.md
+          )$
+      - id: end-of-file-fixer
+      - id: check-yaml
+        # OpenAPI-style docs sometimes carry inline templating; keep to the yaml
+        # under our control.
+        files: ^(backend/infra|\.github)/.*\.ya?ml$
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+      - id: check-merge-conflict
+      - id: detect-private-key
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+        args: ["--fix"]
+        files: ^backend/(packages|services)/.*\.py$
+      - id: ruff-format
+        files: ^backend/(packages|services)/.*\.py$
+
+  # Secret scanning. Scans the current diff on commit and fails if any known
+  # secret pattern (AWS/GCP/Stripe/OpenAI keys, PEM blocks, high-entropy tokens)
+  # lands. Baseline is empty — if you get a legit false-positive on your own
+  # branch, add a `.gitleaksignore` line rather than silencing the whole hook.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.18.4
+    hooks:
+      - id: gitleaks

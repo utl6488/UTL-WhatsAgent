@@ -13,6 +13,10 @@ concrete steps only.
 
 - [Running Jaeger locally](jaeger-locally.md) — how to inspect traces during dev
 
+## Security
+
+- [Security incident](security-incident.md) — secret leak / new CVE / suspected breach
+
 ## Escalation
 
 1. Acknowledge the page in your incident channel within 5 min.

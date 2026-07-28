@@ -1,0 +1,115 @@
+name: security
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/security.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/security.yml"
+  # Weekly sweep catches new CVEs published against our pinned deps between commits.
+  schedule:
+    - cron: "17 4 * * 1"  # Mondays 04:17 UTC — off-peak for Anthropic and Meta both.
+  workflow_dispatch: {}
+
+# Cancel in-flight per ref so a rapid-fire push chain doesn't pile up.
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pip-audit:
+    name: pip-audit (Python deps)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          version: "0.8.22"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+      - name: Sync workspace
+        run: uv sync --all-packages --all-groups --frozen
+      - name: pip-audit
+        # `uv tool run` sandboxes pip-audit so it doesn't pollute the sync'd venv.
+        # `--strict` treats even INFO advisories as failures — desired for the
+        # security gate. Bump ignores in-place with `--ignore-vuln <GHSA-id>` when
+        # a false positive lands.
+        run: |
+          uv tool run --with 'pip-audit>=2.7' pip-audit \
+            --strict --disable-pip \
+            --requirement <(uv export --format requirements-txt --no-hashes)
+
+  npm-audit:
+    name: npm audit (gateway deps)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: backend/services/whatsapp-gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: backend/services/whatsapp-gateway/package-lock.json
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+      - name: npm audit
+        # `--audit-level=high` blocks on HIGH + CRITICAL, tolerates LOW/MODERATE
+        # (which are usually noise on dev-only transitive deps). Bump to `moderate`
+        # if we tighten posture later.
+        run: npm audit --audit-level=high
+
+  trivy-fs:
+    name: trivy filesystem + config scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: trivy fs
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          scan-type: fs
+          scan-ref: backend
+          # HIGH + CRITICAL only — mirrors the npm-audit gate above so the
+          # signal:noise ratio stays actionable.
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+          format: table
+      - name: trivy config
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          scan-type: config
+          scan-ref: backend
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          format: table
+
+  gitleaks:
+    name: gitleaks (secret scan)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # gitleaks scans the git history by default — need the full clone, not a
+          # shallow fetch, otherwise it can miss leaks in older commits.
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

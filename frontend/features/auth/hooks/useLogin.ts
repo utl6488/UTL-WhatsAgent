@@ -14,7 +14,7 @@ export function useLogin() {
     setError(null);
     try {
       await login(email, password);
-      router.push("/");
+      router.push("/conversations");
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Login failed";

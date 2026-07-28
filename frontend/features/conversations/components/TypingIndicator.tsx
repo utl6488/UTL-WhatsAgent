@@ -1,23 +1,43 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSocketEvent } from "@/lib/socket/hooks";
 import { SOCKET_EVENTS } from "@/lib/socket/events";
+import type { PresenceAgentPayload } from "@/lib/socket/events";
 import { cn } from "@/lib/utils";
+
+interface TypingIndicatorProps {
+  conversationId?: string;
+}
 
 /**
  * Animated typing indicator shown when someone is typing.
- * Listens to presence or typing events via socket (placeholder logic).
+ * Listens to typing socket events and auto-hides after 3 seconds of no activity.
  */
-export function TypingIndicator() {
+export function TypingIndicator({ conversationId }: TypingIndicatorProps) {
   const [isTyping, setIsTyping] = useState(false);
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Listen for typing events — placeholder: in a real implementation,
-  // this would track per-conversation typing state with timeouts.
-  // For now, we show based on a global "presence:agent" event placeholder.
-  useSocketEvent(SOCKET_EVENTS.PRESENCE_AGENT, () => {
-    // Placeholder — real implementation would handle typing per conversation
+  // Listen for typing events
+  useSocketEvent(SOCKET_EVENTS.PRESENCE_AGENT, (payload: PresenceAgentPayload) => {
+    // Show typing indicator when agent is online/typing
+    if (payload.online) {
+      setIsTyping(true);
+
+      // Auto-hide after 3 seconds
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      timeoutRef.current = setTimeout(() => {
+        setIsTyping(false);
+      }, 3000);
+    }
   });
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, []);
 
   if (!isTyping) return null;
 

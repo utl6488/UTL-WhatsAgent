@@ -241,6 +241,13 @@ services:
       QDRANT_URL: http://qdrant:6333
       OBJECT_STORE_ENDPOINT: http://minio:9000
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      # Phase 14 hardening: rate limit + scheduler + observability all default-on in
+      # every non-test environment. Tests still leave the flags off via ApiSettings
+      # defaults so aiosqlite / TestClient runs don't need Redis or a live OTLP.
+      ENABLE_RATE_LIMIT: "1"
+      ENABLE_SCHEDULER: "1"
+      ENABLE_OTEL: "1"
+      ENABLE_METRICS: "1"
     ports:
       - "8000:8000"
 
@@ -260,6 +267,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       OBJECT_STORE_ENDPOINT: http://minio:9000
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      ENABLE_OTEL: "1"
+      ENABLE_METRICS: "1"
     ports:
       - "8080:8080"
 
@@ -281,3 +290,5 @@ services:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       QDRANT_URL: http://qdrant:6333
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      ENABLE_OTEL: "1"
+      ENABLE_METRICS: "1"

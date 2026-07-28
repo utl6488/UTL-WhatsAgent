@@ -1,36 +1,94 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# UTL-WhatsAgent — frontend
 
-## Getting Started
+Next.js 16 dashboard for the UTL-WhatsAgent platform. Pairs with the FastAPI
+backend in `backend/`.
 
-First, run the development server:
+## Prerequisites
+
+- Node 20+ and pnpm 9+.
+- The backend running locally (see below) — the frontend proxies `/api/v1/*` to
+  it, so a dead backend = a dead dashboard.
+
+## Quickstart — full stack in one terminal each
+
+### 1. Backend
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cd backend
+make dev            # brings up postgres/redis/rabbitmq/qdrant/otel-collector
+                    # via docker compose. First run pulls images (~2 min).
+make migrate-up     # applies Alembic migrations to the fresh Postgres
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Once `docker compose ps` shows every service `healthy`, the API is on
+`http://localhost:8000` (`GET /healthz` returns `{"status":"ok"}`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 2. Frontend
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+cd frontend
+pnpm install
+pnpm dev            # → http://localhost:3000
+```
 
-## Learn More
+That's it. No env editing required — `frontend/.env.local` is already checked in
+with `NEXT_PUBLIC_API_URL=http://localhost:8000` and every URL points where you
+expect. See `.env.example` for what each variable does.
 
-To learn more about Next.js, take a look at the following resources:
+### 3. First tenant
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The dashboard needs at least one company + one owner user. There's no seed
+built-in — hit the register endpoint once:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+curl -X POST http://localhost:8000/api/v1/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "company_name": "Acme",
+    "company_slug": "acme",
+    "owner_email": "you@acme.example",
+    "owner_password": "correct-horse-battery",
+    "owner_full_name": "You"
+  }'
+```
 
-## Deploy on Vercel
+Then log in at `http://localhost:3000/login` with those creds.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## How the wiring works
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Browser → Next.js (same-origin, port 3000) → backend (port 8000):
+
+- Auth flow: browser POSTs to `/api/auth/login` (a Next.js **route handler**
+  under `app/api/auth/`) which proxies to the backend, then sets httpOnly
+  cookies with the access + refresh tokens.
+- All other calls: `apiFetch("/api/v1/foo")` in the browser hits same-origin
+  `/api/v1/foo`, which Next.js `rewrites()` (see `next.config.ts`) forwards to
+  `${BACKEND_INTERNAL_URL}/api/v1/foo`. Cookies ride along automatically.
+- Realtime: SSE + Socket.IO both go through the same rewrite; no CORS setup.
+
+## Common tasks
+
+```bash
+pnpm typecheck         # tsc --noEmit
+pnpm lint              # eslint
+pnpm build             # next build
+pnpm test:e2e          # Playwright (needs backend + frontend up)
+pnpm gen:api           # regenerate the API client from the backend's OpenAPI
+```
+
+## Env vars
+
+Every var + default lives in `.env.example`. Nothing is required for local
+dev — sensible defaults in `lib/utils/env.ts` cover the localhost case. Set
+things explicitly when:
+
+- You're running the backend on a non-default host / port.
+- You want Sentry / PostHog / Stripe on (all optional).
+- You're deploying — override every `NEXT_PUBLIC_*` and `BACKEND_INTERNAL_URL`.
+
+## Editing conventions
+
+The `frontend/AGENTS.md` note is real: this is Next.js 16 with breaking changes
+from earlier majors. When in doubt, `node_modules/next/dist/docs/` has the
+bundled reference — check there before writing routing / config / caching code
+from memory.

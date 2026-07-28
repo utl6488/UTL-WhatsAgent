@@ -31,6 +31,12 @@ DEFAULT_BUDGET_REPLY = (
 )
 
 
+def _pg_string_literal(value: str) -> str:
+    """Wrap `value` as a Postgres single-quoted string literal, doubling any embedded apostrophes."""
+
+    return "'" + value.replace("'", "''") + "'"
+
+
 def _month_bounds(year: int, month: int) -> tuple[str, str, str]:
     """Return (partition_suffix, start_ts_literal, end_ts_literal) for a given month."""
 
@@ -75,7 +81,7 @@ def upgrade() -> None:
             "budget_reply_when_exceeded",
             sa.Text(),
             nullable=False,
-            server_default=sa.text(f"'{DEFAULT_BUDGET_REPLY}'"),
+            server_default=sa.text(_pg_string_literal(DEFAULT_BUDGET_REPLY)),
         ),
     )
 

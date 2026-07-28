@@ -1,10 +1,16 @@
 import { z } from "zod";
 
 const envSchema = z.object({
-  // Public environment variables (available in browser)
+  // Public environment variables (available in browser).
+  //
+  // `NEXT_PUBLIC_API_URL` is the ROOT of the backend (no `/api/v1` suffix).
+  // Callers add the versioned prefix in the fetch path — see `lib/api/client.ts`
+  // + `app/api/**/route.ts` proxy handlers, both of which do `${URL}/api/v1/...`.
+  // Locally the browser hits same-origin `/api/v1/*` and Next.js `rewrites()`
+  // proxies those to this URL (see `next.config.ts`).
   NEXT_PUBLIC_APP_URL: z.string().url().optional().default("http://localhost:3000"),
-  NEXT_PUBLIC_API_URL: z.string().url().optional().default("http://localhost:4000/api/v1"),
-  NEXT_PUBLIC_SOCKET_URL: z.string().url().optional().default("http://localhost:4000"),
+  NEXT_PUBLIC_API_URL: z.string().url().optional().default("http://localhost:8000"),
+  NEXT_PUBLIC_SOCKET_URL: z.string().url().optional().default("http://localhost:8000"),
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: z.string().optional(),
   NEXT_PUBLIC_SENTRY_DSN: z.string().optional(),
   NEXT_PUBLIC_POSTHOG_KEY: z.string().optional(),
@@ -13,8 +19,12 @@ const envSchema = z.object({
     .optional()
     .default("development"),
 
-  // Server-only environment variables
-  BACKEND_INTERNAL_URL: z.string().url().optional(),
+  // Server-only environment variables.
+  //
+  // `BACKEND_INTERNAL_URL` is what the Next.js server (route handlers +
+  // rewrites) uses to reach the backend. In a compose stack it'd be
+  // `http://api:8000`; on a laptop it matches `NEXT_PUBLIC_API_URL`.
+  BACKEND_INTERNAL_URL: z.string().url().optional().default("http://localhost:8000"),
   SESSION_COOKIE_SECRET: z.string().optional(),
   NODE_ENV: z
     .enum(["development", "test", "production"])

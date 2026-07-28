@@ -1,0 +1,54 @@
+name: zap-baseline
+
+# ZAP baseline runs passively — safe against any URL, no active attacks. We fire
+# it on-demand + nightly against staging. Prod scans go through a dedicated
+# incident-response workflow, not this file.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Full URL to scan (defaults to STAGING_URL secret)."
+        required: false
+        default: ""
+  schedule:
+    - cron: "13 3 * * *"  # nightly 03:13 UTC
+
+concurrency:
+  group: zap-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  baseline:
+    name: ZAP baseline passive scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write  # zap-action opens an issue on failure
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve target URL
+        id: target
+        run: |
+          URL="${{ github.event.inputs.target }}"
+          if [ -z "$URL" ]; then
+            URL="${{ secrets.STAGING_URL }}"
+          fi
+          if [ -z "$URL" ]; then
+            echo "::error::No target URL provided and STAGING_URL secret unset."
+            exit 1
+          fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: OWASP ZAP baseline
+        uses: zaproxy/action-baseline@v0.12.0
+        with:
+          target: ${{ steps.target.outputs.url }}
+          rules_file_name: backend/infra/zap/zap-baseline.conf
+          # Fail on WARN and above so a new HIGH finding blocks the run. Combined
+          # with the IGNORE list in the rules file, the signal:noise ratio stays
+          # actionable.
+          cmd_options: "-a"
+          allow_issue_writing: true
+          fail_action: true

@@ -8,11 +8,11 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // TODO: Re-enable auth guard once backend is connected
-  // const session = await getServerSession();
-  // if (!session) {
-  //   redirect("/login");
-  // }
+  const session = await getServerSession();
+
+  if (!session) {
+    redirect("/login");
+  }
 
   return (
     <SocketProvider>

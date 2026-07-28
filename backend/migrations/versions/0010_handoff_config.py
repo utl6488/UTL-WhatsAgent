@@ -26,6 +26,12 @@ HANDOFF_REPLY = (
 )
 
 
+def _pg_string_literal(value: str) -> str:
+    """Wrap `value` as a Postgres single-quoted string literal, doubling any embedded apostrophes."""
+
+    return "'" + value.replace("'", "''") + "'"
+
+
 def upgrade() -> None:
     op.add_column(
         "ai_configs",
@@ -51,7 +57,7 @@ def upgrade() -> None:
             "handoff_reply",
             sa.Text(),
             nullable=False,
-            server_default=sa.text(f"'{HANDOFF_REPLY}'"),
+            server_default=sa.text(_pg_string_literal(HANDOFF_REPLY)),
         ),
     )
 

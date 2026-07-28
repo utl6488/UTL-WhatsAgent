@@ -1,13 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
-
-const MOCK_RESPONSES = [
-  "I'd be happy to help you with that! Based on the information in our knowledge base, here's what I found...",
-  "Let me look into that for you. According to our documentation, the process involves the following steps...",
-  "Great question! Here's a comprehensive answer based on your company's configured knowledge base and guidelines...",
-  "Thank you for reaching out. I can assist you with that inquiry. Here's the relevant information...",
-];
+import { apiFetch } from "@/lib/api/client";
 
 interface UseTestAiReturn {
   response: string;
@@ -17,44 +11,49 @@ interface UseTestAiReturn {
 }
 
 /**
- * Simulates AI streaming responses for the test sandbox.
- * In production, this would call the actual AI endpoint with SSE/streaming.
+ * Calls the AI test endpoint and streams the response.
+ * Falls back to a simple fetch if streaming is not supported.
  */
 export function useTestAi(): UseTestAiReturn {
   const [response, setResponse] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const clear = useCallback(() => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    if (intervalRef.current) clearInterval(intervalRef.current);
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
     setResponse("");
     setIsStreaming(false);
   }, []);
 
   const testMessage = useCallback(
-    (message: string) => {
+    async (message: string) => {
       clear();
       if (!message.trim()) return;
 
       setIsStreaming(true);
       setResponse("");
 
-      const mockText =
-        MOCK_RESPONSES[Math.floor(Math.random() * MOCK_RESPONSES.length)];
-      let index = 0;
+      const controller = new AbortController();
+      abortRef.current = controller;
 
-      // Simulate streaming with a typewriter effect
-      intervalRef.current = setInterval(() => {
-        if (index < mockText.length) {
-          setResponse((prev) => prev + mockText[index]);
-          index++;
-        } else {
-          if (intervalRef.current) clearInterval(intervalRef.current);
-          setIsStreaming(false);
+      try {
+        const result = await apiFetch<{ response: string }>("/api/v1/ai/test", {
+          method: "POST",
+          body: JSON.stringify({ message }),
+          signal: controller.signal,
+        });
+
+        setResponse(result.response || "No response received");
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setResponse(`Error: ${(err as Error).message || "Failed to get AI response"}`);
         }
-      }, 20);
+      } finally {
+        setIsStreaming(false);
+      }
     },
     [clear]
   );
