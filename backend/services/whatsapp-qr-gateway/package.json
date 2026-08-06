@@ -1,0 +1,41 @@
+{
+  "name": "@utl/whatsapp-qr-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "description": "UTL-WhatsAgent QR-pairing gateway backed by Baileys (WhatsApp Web multi-device).",
+  "engines": {
+    "node": ">=20"
+  },
+  "type": "module",
+  "main": "./dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint src --ext .ts",
+    "start": "node dist/main.js",
+    "dev": "tsx watch src/main.ts"
+  },
+  "dependencies": {
+    "@utl/shared-node": "*",
+    "@whiskeysockets/baileys": "^6.7.0",
+    "amqplib": "^0.10.4",
+    "ioredis": "^5.3.2",
+    "pg": "^8.12.0",
+    "pino": "^9.3.2",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/amqplib": "^0.10.5",
+    "@types/node": "^20.14.0",
+    "@types/pg": "^8.11.6",
+    "eslint": "^8.57.0",
+    "@typescript-eslint/parser": "^7.13.1",
+    "@typescript-eslint/eslint-plugin": "^7.13.1",
+    "qrcode-terminal": "^0.12.0",
+    "tsx": "^4.16.2",
+    "typescript": "^5.4.5",
+    "vitest": "^1.6.0"
+  }
+}

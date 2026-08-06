@@ -42,6 +42,8 @@ from utl_shared.models.enums import (
     USER_STATUS_ENUM,
     WEBHOOK_SOURCE_ENUM,
     WEBHOOK_STATUS_ENUM,
+    WHATSAPP_CHANNEL_TYPE_ENUM,
+    WHATSAPP_QR_SESSION_STATUS_ENUM,
     CompanyStatus,
     ConversationStatus,
     KbDocumentStatus,
@@ -53,15 +55,29 @@ from utl_shared.models.enums import (
     UserStatus,
     WebhookSource,
     WebhookStatus,
+    WhatsAppChannelType,
+    WhatsAppQrSessionStatus,
 )
 from utl_shared.models.invite import InviteToken
 from utl_shared.models.kb import KbChunk, KbDocument
 from utl_shared.models.llm_usage import LlmUsage
+from utl_shared.models.notification import (
+    NOTIFICATION_EVENT_TYPES,
+    Notification,
+    NotificationPreference,
+)
+from utl_shared.models.password_reset import PasswordResetToken
 from utl_shared.models.rbac import Permission, Role, RolePermission, UserRole
 from utl_shared.models.semantic_cache import SemanticCacheEntry
+from utl_shared.models.usage_alert import UsageAlert
 from utl_shared.models.user import RefreshToken, User
 from utl_shared.models.webhook import WebhookEvent
 from utl_shared.models.whatsapp import WhatsAppAccount
+from utl_shared.models.whatsapp_qr import (
+    WhatsAppQrCredentials,
+    WhatsAppQrKey,
+    WhatsAppQrSession,
+)
 
 __all__ = [
     "COMPANY_STATUS_ENUM",
@@ -78,6 +94,8 @@ __all__ = [
     "USER_STATUS_ENUM",
     "WEBHOOK_SOURCE_ENUM",
     "WEBHOOK_STATUS_ENUM",
+    "WHATSAPP_CHANNEL_TYPE_ENUM",
+    "WHATSAPP_QR_SESSION_STATUS_ENUM",
     "AiConfig",
     "AuditLog",
     "Base",
@@ -86,8 +104,8 @@ __all__ = [
     "CompanyStatus",
     "Conversation",
     "ConversationStatus",
-    "Invoice",
     "InviteToken",
+    "Invoice",
     "KbChunk",
     "KbDocument",
     "KbDocumentStatus",
@@ -99,6 +117,10 @@ __all__ = [
     "MessageDirection",
     "MessageSenderType",
     "MessageStatus",
+    "NOTIFICATION_EVENT_TYPES",
+    "Notification",
+    "NotificationPreference",
+    "PasswordResetToken",
     "Permission",
     "Prompt",
     "RefreshToken",
@@ -109,6 +131,7 @@ __all__ = [
     "Subscription",
     "TenantMixin",
     "TimestampMixin",
+    "UsageAlert",
     "UsageDailyRollup",
     "UsageMonthlyRollup",
     "User",
@@ -118,6 +141,11 @@ __all__ = [
     "WebhookSource",
     "WebhookStatus",
     "WhatsAppAccount",
+    "WhatsAppChannelType",
+    "WhatsAppQrCredentials",
+    "WhatsAppQrKey",
+    "WhatsAppQrSession",
+    "WhatsAppQrSessionStatus",
     "metadata",
     "uuid_pk",
 ]

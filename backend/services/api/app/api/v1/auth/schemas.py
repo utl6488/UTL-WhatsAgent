@@ -50,12 +50,23 @@ class MeResponse(BaseModel):
     perms: list[str]
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=4096)
+    password: str = Field(min_length=8, max_length=1024)
+
+
 __all__ = [
+    "ForgotPasswordRequest",
     "LoginRequest",
     "LogoutRequest",
     "MeResponse",
     "RefreshRequest",
     "RegisterRequest",
     "RegisterResponse",
+    "ResetPasswordRequest",
     "TokenResponse",
 ]

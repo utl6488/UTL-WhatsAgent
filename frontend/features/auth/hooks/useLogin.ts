@@ -14,6 +14,9 @@ export function useLogin() {
     setError(null);
     try {
       await login(email, password);
+      // Refresh clears the client-side router cache so the server
+      // re-evaluates the session cookie set during login.
+      router.refresh();
       router.push("/conversations");
     } catch (err) {
       const message =

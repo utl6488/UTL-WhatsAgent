@@ -42,4 +42,31 @@ def render_invite_email(
     return EmailMessage(to=to, subject=subject, body_text=text, body_html=html)
 
 
-__all__ = ["render_invite_email"]
+def render_password_reset_email(
+    *,
+    to: str,
+    reset_url: str,
+    expires_in_hours: int,
+) -> EmailMessage:
+    subject = "Reset your UTL-WhatsAgent password"
+    text = (
+        f"Hi,\n\n"
+        f"We received a request to reset your password. Click the link below to set "
+        f"a new one:\n\n"
+        f"{reset_url}\n\n"
+        f"This link expires in {expires_in_hours} hour(s).\n\n"
+        f"If you didn't request a password reset, you can safely ignore this email — "
+        f"your current password will keep working.\n"
+    )
+    html = (
+        f"<p>Hi,</p>"
+        f"<p>We received a request to reset your password.</p>"
+        f'<p><a href="{reset_url}">Reset your password</a></p>'
+        f"<p>This link expires in {expires_in_hours} hour(s).</p>"
+        f"<p>If you didn't request a password reset, you can safely ignore this "
+        f"email — your current password will keep working.</p>"
+    )
+    return EmailMessage(to=to, subject=subject, body_text=text, body_html=html)
+
+
+__all__ = ["render_invite_email", "render_password_reset_email"]

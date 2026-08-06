@@ -145,8 +145,8 @@ export const endpoints = {
     delete: (id: string) =>
       apiFetch(`/api/v1/prompts/${id}`, { method: "DELETE" }),
     versions: (id: string) => apiFetch(`/api/v1/prompts/${id}/versions`),
-    publish: (id: string, versionId: string) =>
-      apiFetch(`/api/v1/prompts/${id}/versions/${versionId}/publish`, {
+    publish: (_id: string, versionId: string) =>
+      apiFetch(`/api/v1/prompts/${versionId}/publish`, {
         method: "POST",
       }),
   },
@@ -155,9 +155,9 @@ export const endpoints = {
   // AI Settings
   // -------------------------------------------------------------------------
   aiSettings: {
-    get: () => apiFetch("/api/v1/ai/settings"),
+    get: () => apiFetch("/api/v1/ai/config"),
     update: (data: unknown) =>
-      apiFetch("/api/v1/ai/settings", {
+      apiFetch("/api/v1/ai/config", {
         method: "PATCH",
         body: JSON.stringify(data),
       }),
@@ -254,6 +254,41 @@ export const endpoints = {
         `/api/v1/logs${params ? "?" + new URLSearchParams(params) : ""}`
       ),
     detail: (id: string) => apiFetch(`/api/v1/logs/${id}`),
+  },
+
+  // -------------------------------------------------------------------------
+  // WhatsApp Accounts
+  // -------------------------------------------------------------------------
+  whatsapp: {
+    accounts: (params?: Record<string, string>) =>
+      apiFetch(
+        `/api/v1/whatsapp/accounts${params ? "?" + new URLSearchParams(params) : ""}`
+      ),
+    createAccount: (data: unknown) =>
+      apiFetch("/api/v1/whatsapp/accounts", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    getAccount: (id: string) => apiFetch(`/api/v1/whatsapp/accounts/${id}`),
+    deleteAccount: (id: string) =>
+      apiFetch(`/api/v1/whatsapp/accounts/${id}`, { method: "DELETE" }),
+    createQrSession: (accountId: string, data: unknown) =>
+      apiFetch(
+        `/api/v1/whatsapp/accounts/${accountId}/qr/sessions?riskAcknowledged=true`,
+        {
+          method: "POST",
+          body: JSON.stringify(data),
+        }
+      ),
+    deleteQrSession: (accountId: string, sessionId: string) =>
+      apiFetch(
+        `/api/v1/whatsapp/accounts/${accountId}/qr/sessions/${sessionId}`,
+        { method: "DELETE" }
+      ),
+    logout: (id: string) =>
+      apiFetch(`/api/v1/whatsapp/accounts/${id}/qr/logout`, {
+        method: "POST",
+      }),
   },
 
   // -------------------------------------------------------------------------

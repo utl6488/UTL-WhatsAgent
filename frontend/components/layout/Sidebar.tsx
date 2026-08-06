@@ -15,6 +15,7 @@ import {
   Shield,
   Bell,
   ScrollText,
+  Smartphone,
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
@@ -46,6 +47,7 @@ const navItems: NavItem[] = [
   { label: "Billing", href: "/billing", icon: CreditCard },
   { label: "Users", href: "/users", icon: Users },
   { label: "Roles", href: "/roles", icon: Shield },
+  { label: "WhatsApp Accounts", href: "/settings/whatsapp", icon: Smartphone },
   { label: "Notifications", href: "/notifications", icon: Bell },
   { label: "Logs", href: "/logs", icon: ScrollText },
 ];

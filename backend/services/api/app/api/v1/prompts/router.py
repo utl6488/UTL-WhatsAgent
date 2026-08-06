@@ -21,6 +21,7 @@ from app.deps.auth import AuthenticatedUser, get_current_user, require
 from app.deps.db import get_tenant_session
 from app.deps.services import get_semantic_cache_invalidator
 from app.services.audit import record_audit
+from app.services.notification_service import notify
 from app.services.semantic_cache_invalidator import SemanticCacheInvalidator
 
 router = APIRouter(prefix="/prompts", tags=["prompts"])
@@ -239,6 +240,15 @@ async def publish_prompt(
         details={"name": row.name, "version": row.version, "cache_dropped": dropped},
         ip=_client_ip(request),
         user_agent=request.headers.get("user-agent"),
+    )
+    await notify(
+        session,
+        company_id=user.company_id,
+        user_id=None,
+        type="prompt_published",
+        title=f"Prompt '{row.name}' v{row.version} is live",
+        body=f"The AI assistant is now using version {row.version} of '{row.name}'.",
+        payload={"prompt_id": str(row.id), "version": row.version},
     )
 
     await session.refresh(row, attribute_names=["created_at", "updated_at"])

@@ -58,6 +58,14 @@ class ApiSettings(BaseServiceSettings):
     kb_upload_max_bytes: int = Field(default=25 * 1024 * 1024, alias="KB_UPLOAD_MAX_BYTES")
 
     invite_token_ttl_hours: int = Field(default=72, alias="INVITE_TOKEN_TTL_HOURS")
+    password_reset_token_ttl_hours: int = Field(default=1, alias="PASSWORD_RESET_TOKEN_TTL_HOURS")
+    # Where the reset-password page lives on the frontend. The full link is built as
+    # `f"{password_reset_url_base}?token={token}"`. Points at the local Next.js dev
+    # server by default; production overrides via env.
+    password_reset_url_base: str = Field(
+        default="http://localhost:3000/reset-password",
+        alias="PASSWORD_RESET_URL_BASE",
+    )
     smtp_url: str | None = Field(default=None, alias="SMTP_URL")
     smtp_from: str = Field(default="noreply@utl-whatsagent.local", alias="SMTP_FROM")
     public_base_url: str = Field(default="http://localhost:8000", alias="PUBLIC_BASE_URL")
@@ -69,6 +77,18 @@ class ApiSettings(BaseServiceSettings):
     # Per-tenant rpm enforcement (Phase 12). Off by default so tests don't need Redis;
     # compose files flip it on. Falls open (log-and-allow) if Redis is unreachable.
     enable_rate_limit: bool = Field(default=False, alias="ENABLE_RATE_LIMIT")
+
+    # Wire the Redis-backed reply + notification buses at lifespan start. Off by
+    # default so unit tests keep using the in-process InMemory* impls. In prod this
+    # is what lets the SSE stream survive multiple api pods — every publisher
+    # writes to one Redis channel, every SSE subscriber reads from it.
+    enable_realtime_bus: bool = Field(default=False, alias="ENABLE_REALTIME_BUS")
+
+    # QR-code login channel (Baileys / WhatsApp Web multi-device). Off by default;
+    # requires the sibling `whatsapp-qr-gateway` service to be running. When off
+    # the /whatsapp/accounts/{id}/qr/* endpoints 404 and channel_type=qr_web on
+    # POST /accounts is rejected.
+    enable_qr_channel: bool = Field(default=False, alias="ENABLE_QR_CHANNEL")
 
     # Phase 13 observability toggles. `enable_otel` installs the tracer + meter
     # providers + auto-instruments FastAPI/HTTPX/asyncpg/aio-pika/redis; `enable_metrics`

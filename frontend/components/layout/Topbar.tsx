@@ -19,8 +19,11 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { TenantSwitcher } from "@/components/auth/TenantSwitcher";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 import { NotificationTray } from "@/features/notifications/components/NotificationTray";
+import { useLogout } from "@/features/auth/hooks/useLogout";
 
 export function Topbar() {
+  const { logout } = useLogout();
+
   return (
     <header className="flex h-14 shrink-0 items-center gap-4 border-b border-border bg-background px-4">
       {/* Search */}
@@ -70,7 +73,9 @@ export function Topbar() {
               <DropdownMenuItem>Profile</DropdownMenuItem>
               <DropdownMenuItem>Settings</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>Log out</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => logout()}>
+                Log out
+              </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>

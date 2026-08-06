@@ -9,7 +9,8 @@
   "type": "module",
   "workspaces": [
     "packages/shared-node",
-    "services/whatsapp-gateway"
+    "services/whatsapp-gateway",
+    "services/whatsapp-qr-gateway"
   ],
   "scripts": {
     "lint": "npm run --workspaces --if-present lint",

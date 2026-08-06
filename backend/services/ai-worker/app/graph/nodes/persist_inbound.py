@@ -12,6 +12,7 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from utl_shared.messaging import NotificationBus
 from utl_shared.models import Conversation, Message, MessageAttachment
 from utl_shared.models.enums import (
     ConversationStatus,
@@ -20,12 +21,18 @@ from utl_shared.models.enums import (
     MessageSenderType,
     MessageStatus,
 )
+from utl_shared.notifications import notify
 
 from app.graph.context import PipelineContext
 from app.schemas import InboundMessageEnvelope, parse_meta_timestamp
 
 
-async def persist_inbound(ctx: PipelineContext, *, session: AsyncSession) -> PipelineContext:
+async def persist_inbound(
+    ctx: PipelineContext,
+    *,
+    session: AsyncSession,
+    notification_bus: NotificationBus | None = None,
+) -> PipelineContext:
     envelope = ctx.envelope
 
     # 1) Dedupe: a repeated wamid is a Meta retry (or double-fanout). Short-circuit and
@@ -84,6 +91,25 @@ async def persist_inbound(ctx: PipelineContext, *, session: AsyncSession) -> Pip
     conversation.last_message_at = message_ts
     if envelope.conversation_key.contact_name and not conversation.contact_name:
         conversation.contact_name = envelope.conversation_key.contact_name
+
+    # 6) Notify: only when a human is (or should be) driving the conversation.
+    # Bot-handled turns would spam agents, so gate on non-BOT status.
+    if conversation.status in (ConversationStatus.HANDOFF_PENDING, ConversationStatus.HUMAN):
+        await notify(
+            session,
+            company_id=envelope.company_id,
+            user_id=conversation.assigned_agent_id,
+            type="new_message",
+            title="New customer message",
+            body=(envelope.message.text or "").strip()[:280],
+            payload={
+                "conversation_id": str(conversation.id),
+                "message_id": str(message.id),
+                "wamid": envelope.message.wamid,
+                "contact_wa_id": envelope.conversation_key.wa_id,
+            },
+            bus=notification_bus,
+        )
 
     return ctx.model_copy(
         update={

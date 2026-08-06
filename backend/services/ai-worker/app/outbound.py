@@ -16,7 +16,12 @@ import orjson
 
 @dataclass(frozen=True, slots=True)
 class OutboundMessage:
-    """One outbound WhatsApp send command."""
+    """One outbound WhatsApp send command.
+
+    `channel_type` picks which gateway consumes the message:
+    * `cloud_api` (default) → routing key `send.{company_id}` → Cloud API gateway
+    * `qr_web`               → routing key `send.qr.{company_id}` → QR gateway
+    """
 
     company_id: uuid.UUID
     whatsapp_account_id: uuid.UUID
@@ -26,6 +31,7 @@ class OutboundMessage:
     content_type: str
     text: str | None
     correlation_id: str
+    channel_type: str = "cloud_api"
 
     def to_payload(self) -> dict[str, Any]:
         return {
@@ -37,7 +43,13 @@ class OutboundMessage:
             "to": self.to_wa_id,
             "content_type": self.content_type,
             "text": self.text,
+            "channel_type": self.channel_type,
         }
+
+    def routing_key(self) -> str:
+        if self.channel_type == "qr_web":
+            return f"send.qr.{self.company_id}"
+        return f"send.{self.company_id}"
 
 
 class OutboundPublisher(Protocol):
@@ -92,7 +104,7 @@ class AmqpOutboundPublisher:
             correlation_id=message.correlation_id,
             headers=headers,
         )
-        await exchange.publish(amqp_message, routing_key=f"send.{message.company_id}")
+        await exchange.publish(amqp_message, routing_key=message.routing_key())
 
 
 __all__ = [

@@ -6,7 +6,7 @@ import { writeFileSync } from "fs";
 const specUrl =
   process.argv[2] ||
   process.env.OPENAPI_SPEC_URL ||
-  "http://localhost:4000/api/v1/openapi.json";
+  "http://localhost:8000/openapi.json";
 const outputPath = "./lib/api/generated.ts";
 
 try {

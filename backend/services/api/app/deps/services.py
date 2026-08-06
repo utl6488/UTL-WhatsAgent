@@ -30,6 +30,7 @@ from app.security.password import PasswordHasher
 from app.security.tokens import TokenCipher
 from app.services.auth_service import AuthService
 from app.services.invite_service import InviteService
+from app.services.password_reset_service import PasswordResetService
 from app.services.refresh_token_service import RefreshTokenService
 from app.services.registration_service import RegistrationService
 from app.services.semantic_cache_invalidator import SemanticCacheInvalidator
@@ -80,6 +81,15 @@ def get_invite_service() -> InviteService:
     return InviteService(
         hasher=get_password_hasher(),
         ttl_seconds=settings.invite_token_ttl_hours * 3600,
+    )
+
+
+@lru_cache(maxsize=1)
+def get_password_reset_service() -> PasswordResetService:
+    settings = get_settings()
+    return PasswordResetService(
+        hasher=get_password_hasher(),
+        ttl_seconds=settings.password_reset_token_ttl_hours * 3600,
     )
 
 
@@ -202,6 +212,7 @@ __all__ = [
     "get_kb_service",
     "get_object_store",
     "get_password_hasher",
+    "get_password_reset_service",
     "get_presence_store",
     "get_qdrant_wrapper",
     "get_refresh_token_service",

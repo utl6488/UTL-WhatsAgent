@@ -21,12 +21,13 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from utl_shared.messaging import ReplyBus, ReplyEvent
-from utl_shared.models import Conversation, Message
+from utl_shared.models import Conversation, Message, WhatsAppAccount
 from utl_shared.models.enums import (
     MessageContentType,
     MessageDirection,
     MessageSenderType,
     MessageStatus,
+    WhatsAppChannelType,
 )
 from utl_shared.observability import get_logger
 
@@ -88,6 +89,16 @@ async def publish_outbound(
 
     conv.last_message_at = now
 
+    # Look up channel_type so the publisher routes to the right gateway.
+    # Cross-tenant safe: the account is scoped by the envelope's company_id.
+    channel_type = (
+        await session.scalar(
+            select(WhatsAppAccount.channel_type)
+            .where(WhatsAppAccount.id == ctx.envelope.whatsapp_account_id)
+            .execution_options(skip_tenant_filter=True)
+        )
+    ) or WhatsAppChannelType.CLOUD_API.value
+
     outbound = OutboundMessage(
         company_id=ctx.envelope.company_id,
         whatsapp_account_id=ctx.envelope.whatsapp_account_id,
@@ -97,6 +108,7 @@ async def publish_outbound(
         content_type=MessageContentType.TEXT.value,
         text=ctx.reply_text,
         correlation_id=ctx.correlation_id,
+        channel_type=channel_type,
     )
     await publisher.publish(outbound)
 

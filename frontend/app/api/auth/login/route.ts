@@ -36,16 +36,26 @@ export async function POST(request: NextRequest) {
     }
 
     // Set httpOnly cookies with tokens
-    const { access_token, refresh_token, user } = data as {
-      access_token: string;
-      refresh_token: string;
-      user: Record<string, unknown>;
-    };
+    // Support both snake_case and camelCase backend responses
+    const access_token = (data.access_token || data.accessToken) as
+      | string
+      | undefined;
+    const refresh_token = (data.refresh_token || data.refreshToken) as
+      | string
+      | undefined;
+    const user = data.user as Record<string, unknown> | undefined;
+
+    if (!access_token || !refresh_token) {
+      return Response.json(
+        { error: "Invalid response from authentication service" },
+        { status: 502 }
+      );
+    }
 
     await setAuthCookies(access_token, refresh_token);
 
     // Return user data without tokens
-    return Response.json({ user });
+    return Response.json({ user: user ?? {} });
   } catch (error) {
     // If backend is unavailable, return a clear error
     const message =

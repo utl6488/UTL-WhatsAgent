@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,6 +22,7 @@ from utl_shared.observability import (
     shutdown_otel,
 )
 
+from app.api.v1.admin.router import router as admin_router
 from app.api.v1.ai.router import router as ai_router
 from app.api.v1.analytics.router import router as analytics_router
 from app.api.v1.auth.router import router as auth_router
@@ -28,11 +30,15 @@ from app.api.v1.billing.router import router as billing_router
 from app.api.v1.companies.router import router as companies_router
 from app.api.v1.conversations.router import router as conversations_router
 from app.api.v1.kb.router import router as kb_router
+from app.api.v1.logs.router import router as logs_router
+from app.api.v1.notifications.router import router as notifications_router
 from app.api.v1.permissions.router import router as permissions_router
 from app.api.v1.prompts.router import router as prompts_router
 from app.api.v1.roles.router import router as roles_router
+from app.api.v1.usage.router import router as usage_router
 from app.api.v1.users.router import invites_router
 from app.api.v1.users.router import router as users_router
+from app.api.v1.whatsapp.qr_router import qr_router as whatsapp_qr_router
 from app.api.v1.whatsapp.router import router as whatsapp_router
 from app.core.settings import get_settings
 from app.db.engine import get_session_factory
@@ -83,11 +89,39 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         scheduler = SchedulerRunner(get_session_factory())
         scheduler.start()
 
+    realtime_redis: Any = None
+    if settings.enable_realtime_bus:
+        from redis.asyncio import Redis
+        from utl_shared.messaging import RedisNotificationBus, RedisQrBus, RedisReplyBus
+
+        from app.realtime import set_notification_bus, set_qr_bus, set_reply_bus
+
+        realtime_redis = Redis.from_url(
+            settings.datastores.redis_url, encoding="utf-8", decode_responses=True
+        )
+        set_reply_bus(RedisReplyBus(realtime_redis))
+        set_notification_bus(RedisNotificationBus(realtime_redis))
+        set_qr_bus(RedisQrBus(realtime_redis))
+
     try:
         yield
     finally:
         if scheduler is not None:
             scheduler.shutdown()
+        if realtime_redis is not None:
+            from app.realtime import (
+                reset_notification_bus,
+                reset_qr_bus,
+                reset_reply_bus,
+            )
+
+            reset_reply_bus()
+            reset_notification_bus()
+            reset_qr_bus()
+            try:
+                await realtime_redis.close()
+            except Exception:
+                pass
         shutdown_otel()
         _log.info("api.shutdown")
 
@@ -130,12 +164,17 @@ def create_app() -> FastAPI:
     app.include_router(roles_router, prefix="/api/v1")
     app.include_router(permissions_router, prefix="/api/v1")
     app.include_router(whatsapp_router, prefix="/api/v1")
+    app.include_router(whatsapp_qr_router, prefix="/api/v1")
     app.include_router(conversations_router, prefix="/api/v1")
     app.include_router(kb_router, prefix="/api/v1")
     app.include_router(ai_router, prefix="/api/v1")
     app.include_router(prompts_router, prefix="/api/v1")
+    app.include_router(notifications_router, prefix="/api/v1")
     app.include_router(analytics_router, prefix="/api/v1")
     app.include_router(billing_router, prefix="/api/v1")
+    app.include_router(usage_router, prefix="/api/v1")
+    app.include_router(logs_router, prefix="/api/v1")
+    app.include_router(admin_router, prefix="/api/v1")
 
     if settings.enable_metrics:
         # Mount Prometheus text-exposition as an ASGI sub-app at /metrics. Backed by

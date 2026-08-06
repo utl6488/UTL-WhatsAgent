@@ -40,8 +40,8 @@ export async function getServerSession(): Promise<Session | null> {
     };
 
     const roles = (claims.roles as string[]) ?? [];
-    const permissions = (claims.permissions as string[]) ?? [];
-    const currentCompanyId = claims.companyId as string | undefined;
+    const permissions = (claims.perms as string[]) ?? [];
+    const currentCompanyId = claims.company_id as string | undefined;
 
     return { user, roles, permissions, currentCompanyId };
   } catch {

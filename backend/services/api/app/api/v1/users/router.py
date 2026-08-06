@@ -34,6 +34,7 @@ from app.deps.services import get_email_sender, get_invite_service, get_system_s
 from app.email.sender import EmailSender
 from app.email.templates import render_invite_email
 from app.services.audit import record_audit
+from app.services.notification_service import notify
 from app.services.invite_service import (
     DuplicateInviteError,
     InviteAlreadyUsedError,
@@ -358,6 +359,15 @@ async def create_invite(
         details={"email": payload.email, "role_id": str(role.id)},
         ip=_client_ip(request),
         user_agent=request.headers.get("user-agent"),
+    )
+    await notify(
+        session,
+        company_id=user.company_id,
+        user_id=None,
+        type="user_invited",
+        title=f"Invitation sent to {payload.email}",
+        body=f"{role.name.title()} invite issued by team admin.",
+        payload={"invite_id": str(issued.invite_id), "role_id": str(role.id)},
     )
     return InviteResponse(
         id=issued.invite_id,

@@ -34,11 +34,35 @@ _AUDIT_ALLOWLIST: dict[str, str] = {
     "heartbeat_presence": "high-frequency Redis-only heartbeat, no persistent mutation",
     # `POST /kb/search` is a read that uses POST because the query goes in the body.
     "kb_search": "read-only search; POST solely to carry query payload",
+    # Auditing forgot-password would leak which emails match live users (the audit
+    # row only exists on the happy path). We rely on record_audit inside the
+    # matching reset-password handler for the actual state change.
+    "forgot_password": "silent by design; auditing here would enable email enumeration",
+    # Payment-method endpoint currently returns 501 (Stripe wiring not yet configured);
+    # the request never mutates state. When Stripe integration lands the handler will
+    # need to start auditing and this entry must be removed.
+    "billing_update_payment_method": "stub 501 until payment provider is wired",
+    # Notification read-state and per-user preferences are personal UI state, not
+    # security-relevant. Auditing every unread → read flip would drown the audit log
+    # in noise with no forensic value.
+    "mark_notification_read": "personal read-state; not a security-relevant mutation",
+    "mark_all_read": "personal read-state; not a security-relevant mutation",
+    "update_preferences": "personal notification preferences; not a security-relevant mutation",
 }
 
 
 def _iter_router_files() -> list[Path]:
-    return sorted(_API_V1.glob("*/router.py"))
+    """Both the primary `router.py` per section and any sibling `*_router.py`.
+
+    Sub-router files (e.g. `whatsapp/qr_router.py`) split a section's routes
+    into logical groups while still being scanned by this audit lint.
+    """
+
+    primary = sorted(_API_V1.glob("*/router.py"))
+    sibling = sorted(
+        p for p in _API_V1.glob("*/*_router.py") if p.name != "router.py"
+    )
+    return primary + sibling
 
 
 def _is_router_decorator(dec: ast.expr) -> str | None:

@@ -121,6 +121,39 @@ class KbSourceType(StrEnum):
     API = "api"
 
 
+class WhatsAppChannelType(StrEnum):
+    """How a WhatsApp number is connected to the platform.
+
+    * `cloud_api` — Meta Cloud API using a WABA access token (default).
+    * `qr_web`    — WhatsApp Web multi-device protocol via Baileys; user scans
+                    a QR code from their phone to pair.
+    """
+
+    CLOUD_API = "cloud_api"
+    QR_WEB = "qr_web"
+
+
+class WhatsAppQrSessionStatus(StrEnum):
+    """State machine for a QR pairing session.
+
+    `pending`       — session row created; gateway hasn't opened the WS yet.
+    `awaiting_scan` — WS is up, at least one QR emitted, waiting for the user.
+    `pairing`       — user scanned; Baileys is exchanging keys.
+    `connected`     — pair success; the linked device is live.
+    `disconnected`  — user cancelled or gateway restarted; not logged out.
+    `logged_out`    — user removed the device from their phone; re-scan needed.
+    `error`         — unrecoverable error; see `error_reason`.
+    """
+
+    PENDING = "pending"
+    AWAITING_SCAN = "awaiting_scan"
+    PAIRING = "pairing"
+    CONNECTED = "connected"
+    DISCONNECTED = "disconnected"
+    LOGGED_OUT = "logged_out"
+    ERROR = "error"
+
+
 # Native pg enum names used by Alembic. Kept in one place so migrations and models
 # never drift on the enum type identifier.
 COMPANY_STATUS_ENUM = "company_status"
@@ -134,6 +167,8 @@ MESSAGE_STATUS_ENUM = "message_status"
 MESSAGE_CONTENT_TYPE_ENUM = "message_content_type"
 KB_DOCUMENT_STATUS_ENUM = "kb_document_status"
 KB_SOURCE_TYPE_ENUM = "kb_source_type"
+WHATSAPP_CHANNEL_TYPE_ENUM = "whatsapp_channel_type"
+WHATSAPP_QR_SESSION_STATUS_ENUM = "whatsapp_qr_session_status"
 
 
 __all__ = [
@@ -148,6 +183,8 @@ __all__ = [
     "USER_STATUS_ENUM",
     "WEBHOOK_SOURCE_ENUM",
     "WEBHOOK_STATUS_ENUM",
+    "WHATSAPP_CHANNEL_TYPE_ENUM",
+    "WHATSAPP_QR_SESSION_STATUS_ENUM",
     "CompanyStatus",
     "ConversationStatus",
     "KbDocumentStatus",
@@ -159,4 +196,6 @@ __all__ = [
     "UserStatus",
     "WebhookSource",
     "WebhookStatus",
+    "WhatsAppChannelType",
+    "WhatsAppQrSessionStatus",
 ]

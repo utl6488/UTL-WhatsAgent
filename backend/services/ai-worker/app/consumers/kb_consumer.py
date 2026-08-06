@@ -14,8 +14,10 @@ import orjson
 from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from utl_shared.messaging import NotificationBus
 from utl_shared.models import KbDocument
 from utl_shared.models.enums import KbDocumentStatus
+from utl_shared.notifications import notify
 from utl_shared.observability import get_logger
 from utl_shared.rag import EmbeddingClient, QdrantWrapper
 
@@ -56,6 +58,7 @@ class KbIngestConsumer:
         qdrant: QdrantWrapper,
         target_tokens: int = 400,
         overlap_tokens: int = 60,
+        notification_bus: NotificationBus | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._fetcher = object_fetcher
@@ -63,6 +66,7 @@ class KbIngestConsumer:
         self._qdrant = qdrant
         self._target_tokens = target_tokens
         self._overlap_tokens = overlap_tokens
+        self._notification_bus = notification_bus
 
     async def handle(self, body: bytes, correlation_id: str) -> bool:
         job = _parse_job(body)
@@ -94,6 +98,23 @@ class KbIngestConsumer:
                 # Persist the FAILED status before re-raising for the AMQP nack.
                 await session.commit()
                 raise
+
+            # Tray broadcast for every operator in the tenant — matches the
+            # "KB document ready" toast the frontend renders.
+            await notify(
+                session,
+                company_id=job.company_id,
+                user_id=None,
+                type="kb_indexed",
+                title="Knowledge base document ready",
+                body=f"{chunk_count} chunk(s) indexed and available for retrieval.",
+                payload={
+                    "document_id": str(job.document_id),
+                    "chunk_count": chunk_count,
+                    "source_type": job.source_type,
+                },
+                bus=self._notification_bus,
+            )
 
             await session.commit()
 

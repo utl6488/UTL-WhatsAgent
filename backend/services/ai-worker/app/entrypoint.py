@@ -10,7 +10,7 @@ import aio_pika
 import redis.asyncio as redis_async
 from aio_pika.abc import AbstractIncomingMessage
 from utl_shared.db.engine import build_session_factory, get_engine
-from utl_shared.messaging import RedisReplyBus
+from utl_shared.messaging import RedisNotificationBus, RedisReplyBus
 from utl_shared.observability import (
     bind_context,
     configure_logging,
@@ -173,6 +173,7 @@ async def _run(settings: WorkerSettings) -> None:
     outbound_publisher = AmqpOutboundPublisher(channel, exchange_name=settings.outbound_exchange)
 
     reply_bus = RedisReplyBus(redis_client)
+    notification_bus = RedisNotificationBus(redis_client)
 
     pipeline = build_pipeline(
         embedder=embedder,
@@ -185,6 +186,7 @@ async def _run(settings: WorkerSettings) -> None:
         summarizer=summarizer,
         presence=presence,
         assigner=assigner,
+        notification_bus=notification_bus,
     )
 
     inbound = InboundConsumer(session_factory=session_factory, locker=locker, pipeline=pipeline)

@@ -89,4 +89,12 @@ export const qk = {
     detail: (companyId: string) =>
       ["company", "detail", companyId] as const,
   },
+
+  whatsapp: {
+    all: ["whatsapp"] as const,
+    accounts: (companyId: string) =>
+      ["whatsapp", "accounts", companyId] as const,
+    detail: (accountId: string) =>
+      ["whatsapp", "detail", accountId] as const,
+  },
 };

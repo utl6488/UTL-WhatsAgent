@@ -20,9 +20,10 @@ import uuid
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from utl_shared.messaging import ConversationEvent, ReplyBus
+from utl_shared.messaging import ConversationEvent, NotificationBus, ReplyBus
 from utl_shared.models import Conversation
 from utl_shared.models.enums import ConversationStatus
+from utl_shared.notifications import notify
 from utl_shared.observability import get_logger
 
 from app.ai import get_or_create_default_ai_config
@@ -39,6 +40,7 @@ async def human_handoff(
     presence: AgentPresence,
     assigner: RoundRobinAssigner,
     reply_bus: ReplyBus | None = None,
+    notification_bus: NotificationBus | None = None,
 ) -> PipelineContext:
     if ctx.cache_hit or ctx.conversation_id is None or ctx.confidence_score is None:
         return ctx
@@ -93,6 +95,27 @@ async def human_handoff(
                 },
             )
         )
+
+    # Tray notification: address the assigned agent directly if we picked one,
+    # otherwise broadcast so any supervisor can pick it up.
+    await notify(
+        session,
+        company_id=ctx.envelope.company_id,
+        user_id=assigned,
+        type="handoff",
+        title="Conversation needs a human",
+        body=(
+            f"Bot confidence dropped to {ctx.confidence_score:.2f}; "
+            "conversation flipped to handoff_pending."
+        ),
+        payload={
+            "conversation_id": str(conv.id),
+            "assigned_agent_id": str(assigned) if assigned else None,
+            "confidence_score": ctx.confidence_score,
+            "reason": "confidence_below_threshold",
+        },
+        bus=notification_bus,
+    )
 
     _log.info(
         "handoff.triggered",

@@ -23,7 +23,7 @@ import contextlib
 from collections.abc import Awaitable, Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from utl_shared.messaging import ReplyBus
+from utl_shared.messaging import NotificationBus, ReplyBus
 from utl_shared.rag import EmbeddingClient, QdrantWrapper
 
 from app.cache.semantic import SemanticCache
@@ -62,11 +62,12 @@ def build_pipeline(
     summarizer: LongTermSummarizer | None = None,
     presence: AgentPresence | None = None,
     assigner: RoundRobinAssigner | None = None,
+    notification_bus: NotificationBus | None = None,
 ) -> Pipeline:
     """Return the fully-wired async pipeline callable."""
 
     async def _run(ctx: PipelineContext, session: AsyncSession) -> PipelineContext:
-        ctx = await persist_inbound(ctx, session=session)
+        ctx = await persist_inbound(ctx, session=session, notification_bus=notification_bus)
         if ctx.dedup_hit:
             return ctx
 
@@ -100,6 +101,7 @@ def build_pipeline(
                         presence=presence,
                         assigner=assigner,
                         reply_bus=reply_bus,
+                        notification_bus=notification_bus,
                     )
 
             if semantic_cache is not None and ctx.reply_text and ctx.reply_provider != "system":
