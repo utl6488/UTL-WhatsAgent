@@ -34,6 +34,11 @@ help:
 .PHONY: dev
 dev: ## Bring the full local stack up with hot-reload overrides
 	$(COMPOSE_DEV) up -d --wait
+	@echo "Ensuring postgres extensions (pgcrypto, pg_trgm, pg_stat_statements)…"
+	@$(COMPOSE) exec -T postgres psql -U utl -d utl -v ON_ERROR_STOP=1 -q \
+	  -c "CREATE EXTENSION IF NOT EXISTS pgcrypto;" \
+	  -c "CREATE EXTENSION IF NOT EXISTS pg_trgm;" \
+	  -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;" >/dev/null
 	$(COMPOSE_DEV) --profile init run --rm minio-init
 	@echo ""
 	@echo "Stack ready. UIs:"

@@ -46,7 +46,9 @@ services:
       - "5432:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
-      - ../scripts/postgres-init.sql:/docker-entrypoint-initdb.d/00-extensions.sql:ro
+    # Extensions (pgcrypto, pg_trgm, pg_stat_statements) are applied by
+    # `make dev` after postgres is healthy — avoids needing Docker Desktop to
+    # share the host init dir. Source of truth: infra/scripts/postgres-init.sql.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U utl -d utl"]
       interval: 5s
@@ -140,12 +142,12 @@ services:
       "
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.109.0
+    image: utl-whatsagent/otel-collector:local
+    build:
+      context: ../otel
     restart: unless-stopped
     networks: [utl]
     command: ["--config=/etc/otelcol/config.yaml"]
-    volumes:
-      - ../otel/collector-config.yaml:/etc/otelcol/config.yaml:ro
     ports:
       - "4317:4317"   # OTLP gRPC
       - "4318:4318"   # OTLP HTTP
@@ -172,15 +174,15 @@ services:
       retries: 10
 
   prometheus:
-    image: prom/prometheus:v2.54.1
+    image: utl-whatsagent/prometheus:local
+    build:
+      context: ../prometheus
     restart: unless-stopped
     networks: [utl]
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.retention.time=7d"
     volumes:
-      - ../prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ../prometheus/rules:/etc/prometheus/rules:ro
       - prometheus_data:/prometheus
     ports:
       - "9090:9090"
@@ -191,7 +193,9 @@ services:
       retries: 10
 
   grafana:
-    image: grafana/grafana:11.2.0
+    image: utl-whatsagent/grafana:local
+    build:
+      context: ../grafana
     restart: unless-stopped
     networks: [utl]
     environment:
@@ -200,8 +204,6 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - grafana_data:/var/lib/grafana
-      - ../grafana/provisioning:/etc/grafana/provisioning:ro
-      - ../grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
       - "3001:3000"
     depends_on:
@@ -221,8 +223,14 @@ services:
       - "1025:1025"  # SMTP
       - "8025:8025"  # UI
 
+  # api / whatsapp-gateway / ai-worker sit behind the `apps` profile because
+  # `dev.sh` runs them natively (uvicorn --reload / npm run dev) for hot-
+  # reload. Keeping them out of the default `up` skips their hot-reload bind
+  # mounts, which would otherwise require Docker Desktop file-sharing config.
+  # Bring them up in-container with: docker compose --profile apps up.
   api:
     <<: *app-common
+    profiles: ["apps"]
     build:
       context: ../..
       dockerfile: infra/docker/Dockerfile.api
@@ -253,6 +261,7 @@ services:
 
   whatsapp-gateway:
     <<: *app-common
+    profiles: ["apps"]
     build:
       context: ../..
       dockerfile: infra/docker/Dockerfile.gateway
@@ -274,6 +283,7 @@ services:
 
   ai-worker:
     <<: *app-common
+    profiles: ["apps"]
     build:
       context: ../..
       dockerfile: infra/docker/Dockerfile.ai-worker
